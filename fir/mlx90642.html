@@ -302,6 +302,10 @@
     const FLAG_READY = 0x0100;
     const EMISSIVITY_ONE = 0x4000; // Q14: 0x4000 == 1.0
     const TEMP_SCALE = 50;         // image data is degC * 50
+    /* Ta is not on the image's scale: it is degC * 100, the same scale the
+       library uses for the reflected temperature (SetTreflected, *_x100).
+       Divided by 50 it read 67.4 C at room temperature. */
+    const TA_SCALE = 100;
     const REF_TIME_MS = 2000;      // refresh period = 2000 >> rateCode
 
     const els = id => document.getElementById(id);
@@ -515,7 +519,7 @@
         temps[i] = raw / TEMP_SCALE;
       }
       const taRaw = words[PIXELS] > 0x7FFF ? words[PIXELS] - 0x10000 : words[PIXELS];
-      return { temps, ta: taRaw / TEMP_SCALE };
+      return { temps, ta: taRaw / TA_SCALE };
     }
 
     // ---- palettes ---------------------------------------------------------
