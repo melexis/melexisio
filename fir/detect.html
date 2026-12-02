@@ -70,6 +70,13 @@
     .results td.evidence { color: var(--clr-text-muted); font-size: .75rem; font-family: 'JetBrains Mono', ui-monospace, monospace; }
     .results td.open { text-align: right; white-space: nowrap; }
     .results tr.is-unknown td.chip { color: var(--clr-text-muted); font-weight: 500; }
+    /* A recognised chip opens its page from anywhere on its row or its cell in
+       the bus map, not only from the Open button. */
+    .results tr.is-openable { cursor: pointer; transition: background 120ms ease; }
+    .results tr.is-openable:hover { background: var(--mx-surface); }
+    .bus-cell.is-openable { cursor: pointer; }
+    .bus-cell.is-openable:hover { filter: brightness(1.15); }
+    .bus-cell.is-openable:focus-visible { outline: 2px solid var(--mx-text); outline-offset: 2px; }
     .results-empty { color: var(--clr-text-dim); font-size: .8125rem; padding: 10px 0 2px; }
 
     .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: .8125rem; }
@@ -561,27 +568,57 @@
       cOpen.className = "open";
       const page = result.chip ? PAGES[result.chip] : null;
       if (page) {
-        const link = document.createElement("a");
-        link.className = "btn btn-sm btn-outline-primary";
-        link.href = `${page}#${openParams(addr)}`;
-        link.title = `Open the ${result.chip} page at ${hex2(addr)}`;
-        link.textContent = "Open";
+        const href = `${page}#${openParams(addr)}`;
+        const title = `Open the ${result.chip} page at ${hex2(addr)}`;
 
-        /* A serial port is open in one page at a time, so this page has to let go
-         * before the next one can take it. Modified clicks open a new tab, where
-         * this page keeps the port and the handover cannot happen. */
-        link.addEventListener("click", async (event) => {
-          if (!state.port || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          const href = link.href;
-          await disconnect();
-          location.href = href;
-        });
+        const link = document.createElement("a");
+        link.className = "btn btn-sm btn-primary";
+        link.href = href;
+        link.title = title;
+        link.textContent = "Open";
+        link.addEventListener("click", (event) => openChipPage(href, event));
         cOpen.append(link);
+
+        row.classList.add("is-openable");
+        row.title = title;
+        row.addEventListener("click", (event) => {
+          if (event.target.closest("a")) return;      // the link handles itself
+          // Selecting the evidence to copy it is a click too; it should not navigate.
+          if (window.getSelection()?.toString()) return;
+          openChipPage(href, event);
+        });
+
+        const cell = state.cells.get(addr);
+        if (cell) {
+          cell.classList.add("is-openable");
+          cell.title = title;
+          cell.tabIndex = 0;
+          cell.setAttribute("role", "link");
+          cell.addEventListener("click", (event) => openChipPage(href, event));
+          cell.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") openChipPage(href, event);
+          });
+        }
       }
 
       row.append(cAddr, cChip, cWhy, cOpen);
       ui.resultsBody.append(row);
+    }
+
+    /* A serial port is open in one page at a time, so this page has to let go
+     * before the next one can take it. A modified click opens a new tab, where
+     * this page keeps the port and the handover cannot happen — the new tab
+     * then waits for Connect. On the link the browser does that by itself; on
+     * a row or a bus-map cell it is done here. */
+    async function openChipPage(href, event) {
+      const modified = event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+      if (modified) {
+        if (!event.target.closest("a")) window.open(href, "_blank");
+        return;
+      }
+      event.preventDefault();
+      if (state.port) await disconnect();
+      location.href = href;
     }
 
     // ---- scan ----
