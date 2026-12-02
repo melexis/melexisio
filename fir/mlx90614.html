@@ -150,6 +150,7 @@
               <span class="legend__key"><span class="legend__swatch" style="background:var(--series-object)"></span>Object</span>
               <span id="legendObject2" class="legend__key" hidden><span class="legend__swatch" style="background:var(--series-object2)"></span>Object 2</span>
               <span class="legend__key"><span class="legend__swatch" style="background:var(--series-ambient)"></span>Ambient</span>
+              <span id="legendBody" class="legend__key" hidden><span class="legend__swatch" style="background:var(--series-body)"></span>Body core</span>
               <span class="legend__key ms-auto"><span id="chartSpan">—</span></span>
             </div>
           </div>
@@ -166,6 +167,18 @@
               <dt>Emissivity</dt><dd id="infoEmis">—</dd>
               <dt>Sample</dt><dd id="infoSample">—</dd>
             </dl>
+
+            <div class="form-check mt-3">
+              <input id="medical" class="form-check-input" type="checkbox">
+              <label class="form-check-label" for="medical" style="font-size:.75rem">
+                Medical grade — show body core temperature
+              </label>
+            </div>
+            <div class="form-text" style="font-size:.6875rem">
+              The chip does not say whether it is a medical-grade part, so this is set by hand.
+              Body core is estimated from the object and ambient temperatures and needs an ambient
+              between 15 and 40 °C.
+            </div>
 
             <label class="form-label mt-3" for="slaveAddr" style="font-size:.75rem">I2C address</label>
             <input id="slaveAddr" class="form-control form-control-sm" type="text"
@@ -192,7 +205,7 @@
           <div class="card-body">
             <h2>Latest readings</h2>
             <table class="readings">
-              <thead><tr><th>Time</th><th>Object</th><th id="thObject2" hidden>Object 2</th><th>Ambient</th></tr></thead>
+              <thead><tr><th>Time</th><th>Object</th><th id="thObject2" hidden>Object 2</th><th>Ambient</th><th id="thBody" hidden>Body</th></tr></thead>
               <tbody id="readingsBody"><tr><td colspan="3" class="text-secondary">No samples yet.</td></tr></tbody>
             </table>
           </div>
@@ -289,6 +302,7 @@
       chartSpan: els("chartSpan"), readingsBody: els("readingsBody"),
       infoEmis: els("infoEmis"), infoSample: els("infoSample"), infoType: els("infoType"),
       legendObject2: els("legendObject2"), thObject2: els("thObject2"),
+      medical: els("medical"), legendBody: els("legendBody"), thBody: els("thBody"),
     };
 
     const state = {
@@ -448,7 +462,29 @@
     // Two series only, so hues are assigned in fixed order and never cycled.
     // Both steps are validated against this surface for the dark-mode lightness
     // band, chroma, CVD separation and contrast.
-    const SERIES = { object: "#1cab9d", object2: "#8f7ff0", ambient: "#c98208" };
+    const SERIES = { object: "#1cab9d", object2: "#8f7ff0", ambient: "#c98208", body: "#e0607e" };
+    document.documentElement.style.setProperty("--series-body", SERIES.body);
+
+    /* Body core temperature from the object (skin) and ambient temperature, for
+     * a medical-grade part. Ported from the Melexis MlxCIRT tool,
+     * Measure614::calculate(), which in turn duplicates the MLX90632 method.
+     * Piecewise in the object temperature: two thresholds that move with the ambient temperature
+     * split it into a low, a normal and a high branch. MlxCIRT clamps the result
+     * to 33..42 C and pins it to 33 or 42 C when the ambient is below 15 or
+     * above 40 C. Here an ambient outside 15..40 C gives no value at all
+     * instead, so a pinned number is not mistaken for a measurement. */
+    const BODY_TA_MIN = 15, BODY_TA_MAX = 40;
+
+    function bodyCore(to, ta) {
+      if (ta < BODY_TA_MIN || ta > BODY_TA_MAX) return null;
+      const tflow = ta <= 25 ? 32.66 + 0.186 * (ta - 25) : 32.66 + 0.0864000000000001 * (ta - 25);
+      const tfhigh = ta <= 25 ? 34.84 + 0.148 * (ta - 25) : 34.84 + 0.0999999999999997 * (ta - 25);
+      const tlow = 36.3 + (0.551658272522697 + 0.0215250684640259 * ta) * (to - tflow);
+      const thigh = 36.8 + (0.829320617815896 + 0.0023644335442161 * ta) * (to - tfhigh);
+      const tnormal = 36.3 + 0.5 / (tfhigh - tflow) * (to - tflow);
+      const tbody = to < tflow ? tlow : (to > tfhigh ? thigh : tnormal);
+      return Math.min(42, Math.max(33, tbody));
+    }
     document.documentElement.style.setProperty("--series-object2", SERIES.object2);
     document.documentElement.style.setProperty("--series-object", SERIES.object);
     document.documentElement.style.setProperty("--series-ambient", SERIES.ambient);
@@ -475,12 +511,15 @@
 
       const data = state.samples;
       if (data.length < 2) { plot = null; return; }
+      // Derived, not stored: ticking the box applies to the whole history.
+      for (const s of data) s.body = ui.medical.checked ? bodyCore(s.object, s.ambient) : null;
 
       let lo = Infinity, hi = -Infinity;
       for (const s of data) {
         lo = Math.min(lo, s.object, s.ambient);
         hi = Math.max(hi, s.object, s.ambient);
         if (s.object2 != null) { lo = Math.min(lo, s.object2); hi = Math.max(hi, s.object2); }
+        if (s.body != null) { lo = Math.min(lo, s.body); hi = Math.max(hi, s.body); }
       }
       const pad = Math.max(0.5, (hi - lo) * 0.12);
       lo -= pad; hi += pad;
@@ -531,6 +570,7 @@
       };
       line("ambient", SERIES.ambient);
       if (data.some(s => s.object2 != null)) line("object2", SERIES.object2);
+      if (data.some(s => s.body != null)) line("body", SERIES.body);
       line("object", SERIES.object);
 
       if (state.hoverIndex >= 0 && state.hoverIndex < data.length) {
@@ -540,7 +580,7 @@
         ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.moveTo(hx, PAD.top); ctx.lineTo(hx, H - PAD.bottom); ctx.stroke();
         ctx.setLineDash([]);
-        for (const [key, colour] of [["object", SERIES.object], ["object2", SERIES.object2], ["ambient", SERIES.ambient]]) {
+        for (const [key, colour] of [["object", SERIES.object], ["object2", SERIES.object2], ["ambient", SERIES.ambient], ["body", SERIES.body]]) {
           if (data[state.hoverIndex][key] == null) continue;
           ctx.fillStyle = colour;
           ctx.beginPath(); ctx.arc(hx, y(data[state.hoverIndex][key]), 4, 0, Math.PI * 2); ctx.fill();
@@ -568,7 +608,10 @@
         `${new Date(s.t).toLocaleTimeString()}<br>` +
         `<b style="color:${SERIES.object}">${s.object.toFixed(2)} °C</b> object<br>` +
         (s.object2 != null ? `<b style="color:${SERIES.object2}">${s.object2.toFixed(2)} °C</b> object 2<br>` : "") +
-        `<b style="color:${SERIES.ambient}">${s.ambient.toFixed(2)} °C</b> ambient`;
+        `<b style="color:${SERIES.ambient}">${s.ambient.toFixed(2)} °C</b> ambient` +
+        (!ui.medical.checked ? ""
+          : s.body != null ? `<br><b style="color:${SERIES.body}">${s.body.toFixed(2)} °C</b> body core`
+          : `<br>body core: ambient outside ${BODY_TA_MIN}–${BODY_TA_MAX} °C`);
       ui.tooltip.style.opacity = "1";
       const tw = ui.tooltip.offsetWidth;
       ui.tooltip.style.left = `${Math.min(plot.W - tw - 4, Math.max(4, plot.x(i) + 12))}px`;
@@ -590,7 +633,9 @@
       ui.readingsBody.innerHTML = rows.map(s =>
         `<tr><td>${new Date(s.t).toLocaleTimeString()}</td><td>${s.object.toFixed(2)}</td>`
         + (state.dualZone ? `<td>${s.object2 != null ? s.object2.toFixed(2) : "—"}</td>` : "")
-        + `<td>${s.ambient.toFixed(2)}</td></tr>`
+        + `<td>${s.ambient.toFixed(2)}</td>`
+        + (ui.medical.checked ? `<td>${s.body != null ? s.body.toFixed(2) : "—"}</td>` : "")
+        + "</tr>"
       ).join("");
     }
 
@@ -723,6 +768,21 @@
       if (!persist) return;
       try { localStorage.setItem(STORAGE_KEY, hex(addr)); } catch { /* storage unavailable */ }
     }
+
+    /* Medical grade is the operator's word for it, kept per browser. */
+    const MEDICAL_KEY = "melexisio.mlx90614.medical";
+    function applyMedical() {
+      ui.legendBody.hidden = !ui.medical.checked;
+      ui.thBody.hidden = !ui.medical.checked;
+      drawChart();
+      renderReadings();
+    }
+    try { ui.medical.checked = localStorage.getItem(MEDICAL_KEY) === "1"; } catch { /* storage unavailable */ }
+    ui.medical.addEventListener("change", () => {
+      try { localStorage.setItem(MEDICAL_KEY, ui.medical.checked ? "1" : "0"); } catch { /* storage unavailable */ }
+      applyMedical();
+    });
+    applyMedical();
 
     ui.slaveAddr.addEventListener("change", () => {
       const parsed = validAddress(ui.slaveAddr.value);
