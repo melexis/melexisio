@@ -68,6 +68,7 @@
     .results td.addr { font-family: 'JetBrains Mono', ui-monospace, monospace; white-space: nowrap; }
     .results td.chip { font-weight: 600; white-space: nowrap; }
     .results td.evidence { color: var(--clr-text-muted); font-size: .75rem; font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .results td.evidence span { white-space: nowrap; }
     .results td.open { text-align: right; white-space: nowrap; }
     .results tr.is-unknown td.chip { color: var(--clr-text-muted); font-weight: 500; }
     /* A recognised chip opens its page from anywhere on its row or its cell in
@@ -389,10 +390,10 @@
           return {
             chip: "MLX90642",
             note: "32×24 array, temperatures computed on-chip",
-            evidence: `ID 0x1230 = ${Array.from(id, word).join(" ")} · firmware ${version} · 0x11FE = 0x${word(self)}`,
+            evidence: `ID 0x1230 = ${Array.from(id, word).join("-")} · firmware ${version} · 0x11FE = 0x${word(self)}`,
           };
         }
-        tried.push(`0x1230 = ${Array.from(id, word).join(" ")}, 0x11FE = 0x${word(self)}`);
+        tried.push(`0x1230 = ${Array.from(id, word).join("-")}, 0x11FE = 0x${word(self)}`);
       } catch { tried.push("0x1230 unreadable"); }
 
       /* The arrays share 0x33; the control register plus the device-select bit
@@ -562,7 +563,14 @@
 
       const cWhy = document.createElement("td");
       cWhy.className = "evidence";
-      cWhy.textContent = result.evidence;
+      /* Each " · " part stays on one line, so the line breaks between parts and
+       * never inside a chip ID or a register value. */
+      result.evidence.split(" · ").forEach((part, i) => {
+        if (i) cWhy.append(" · ");
+        const span = document.createElement("span");
+        span.textContent = part;
+        cWhy.append(span);
+      });
 
       const cOpen = document.createElement("td");
       cOpen.className = "open";
