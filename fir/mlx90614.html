@@ -148,6 +148,7 @@
             </div>
             <div class="legend">
               <span class="legend__key"><span class="legend__swatch" style="background:var(--series-object)"></span>Object</span>
+              <span id="legendObject2" class="legend__key" hidden><span class="legend__swatch" style="background:var(--series-object2)"></span>Object 2</span>
               <span class="legend__key"><span class="legend__swatch" style="background:var(--series-ambient)"></span>Ambient</span>
               <span class="legend__key ms-auto"><span id="chartSpan">—</span></span>
             </div>
@@ -161,8 +162,7 @@
             <h2>MLX90614</h2>
             <dl class="kv">
               <dt>Status</dt><dd><span id="badgeConn" class="badge text-bg-secondary">Disconnected</span></dd>
-              <dt>Zones</dt><dd id="infoZones">—</dd>
-              <dt>Object 2</dt><dd id="infoObject2">—</dd>
+              <dt>Type</dt><dd id="infoType">—</dd>
               <dt>Emissivity</dt><dd id="infoEmis">—</dd>
               <dt>Sample</dt><dd id="infoSample">—</dd>
             </dl>
@@ -192,7 +192,7 @@
           <div class="card-body">
             <h2>Latest readings</h2>
             <table class="readings">
-              <thead><tr><th>Time</th><th>Object</th><th>Ambient</th></tr></thead>
+              <thead><tr><th>Time</th><th>Object</th><th id="thObject2" hidden>Object 2</th><th>Ambient</th></tr></thead>
               <tbody id="readingsBody"><tr><td colspan="3" class="text-secondary">No samples yet.</td></tr></tbody>
             </table>
           </div>
@@ -213,8 +213,7 @@
       The part linearises and compensates on chip, so there is nothing to port: the temperatures
       come straight out of RAM at 0.02 °C per count. It speaks SMBus rather than plain I2C — every
       transaction carries a PEC checksum, which this page verifies, and the bus has to run at
-      100 kHz or slower. Dual-zone variants report a second object temperature; a single-zone part
-      answers that cell with its error flag set, which is how the page tells them apart.
+      100 kHz or slower.
     </p>
   </main>
 
@@ -254,10 +253,12 @@
     const AMBIENT_EVERY = 5;
     const EE_EMISSIVITY = 0x24;          // EEPROM 0x04
     const EE_CONFIG1 = 0x25;             // EEPROM 0x05
+    const EE_COMPENSATION = 0x2F;        // EEPROM 0x0F, non-zero on a compensated part
+    const CONFIG1_TWO_PIXELS = 0x0040;   // bit 6: the DSP measures two IR pixels
 
     /* The sensor refreshes its RAM once per FIR cycle, Config Register 1 bits
      * 10..8 (datasheet, EEPROM table): reading faster only reads the same value
-     * again. Single zone, dual zone, in ms, for FIR 128, 256, 512 and 1024. The
+     * again. One IR pixel, two IR pixels, in ms, for FIR 128, 256, 512 and 1024. The
      * datasheet gives no rate for FIR below 128 ("not recommended"); those get
      * the 128 figure. The IIR filter adds settling time, not refreshes. */
     const REFRESH_MS = { 4: [36, 53], 5: [44, 53], 6: [60, 90], 7: [93, 138] };
@@ -286,16 +287,16 @@
       heroValue: els("heroValue"), heroAmbient: els("heroAmbient"),
       canvas: els("trend"), chartEmpty: els("chartEmpty"), tooltip: els("tooltip"),
       chartSpan: els("chartSpan"), readingsBody: els("readingsBody"),
-      infoZones: els("infoZones"), infoObject2: els("infoObject2"),
-      infoEmis: els("infoEmis"), infoSample: els("infoSample"),
+      infoEmis: els("infoEmis"), infoSample: els("infoSample"), infoType: els("infoType"),
+      legendObject2: els("legendObject2"), thObject2: els("thObject2"),
     };
 
     const state = {
       port: null, writer: null, reader: null, readLoop: null,
       rxBuffer: "", waiters: [],
       slave: DEFAULT_SLAVE,
-      streaming: false, dualZone: false,
-      samples: [],          // { t, object, ambient }
+      streaming: false, twoPixels: false, dualZone: false,
+      samples: [],          // { t, object, object2 (dual zone, else null), ambient }
       ambient: null,        // last reading, held between reads over BLE
       sinceAmbient: 0,
       hoverIndex: -1,
@@ -399,16 +400,28 @@
       const emissivity = emissivityRaw / 0xFFFF;
       ui.infoEmis.textContent = emissivity.toFixed(3);
 
-      /* A single-zone part answers the second object cell with the error flag
-       * set, which is how the page tells the two variants apart. */
-      const second = toCelsius(await smbusRead(RAM_TOBJ2));
-      state.dualZone = second !== null;
-      ui.infoZones.textContent = state.dualZone ? "Dual" : "Single";
+      /* Which of the three variants this is, as Melexis application engineering
+       * (AGA) gave it:
+       *   single zone              Config Register 1 bit 6 = 0
+       *   single zone, compensated bit 6 = 1 and EEPROM 0x0F (cmd 0x2F) != 0
+       *   dual zone                bit 6 = 1 and EEPROM 0x0F == 0
+       * Two IR pixels do not mean two zones: a compensated part (xCx, e.g. DCI)
+       * measures a compensation pixel, and its TO2 is no object temperature.
+       * Only a dual-zone part gets a second object series. The earlier test,
+       * whether TO2 carried its error flag, called a compensated part dual. */
+      const config1 = await smbusRead(EE_CONFIG1);
+      state.twoPixels = (config1 & CONFIG1_TWO_PIXELS) !== 0;
+      const compensated = state.twoPixels && (await smbusRead(EE_COMPENSATION)) !== 0;
+      state.dualZone = state.twoPixels && !compensated;
+      ui.infoType.textContent = !state.twoPixels ? "Single zone"
+        : compensated ? "Compensated" : "Dual zone";
+      ui.legendObject2.hidden = !state.dualZone;
+      ui.thObject2.hidden = !state.dualZone;
 
-      const fir = (await smbusRead(EE_CONFIG1) >> 8) & 0x7;
-      state.refreshMs = (REFRESH_MS[fir] || REFRESH_MS[4])[state.dualZone ? 1 : 0];
+      const fir = (config1 >> 8) & 0x7;
+      state.refreshMs = (REFRESH_MS[fir] || REFRESH_MS[4])[state.twoPixels ? 1 : 0];
 
-      log(`Emissivity ${emissivity.toFixed(3)}, ${state.dualZone ? "dual" : "single"} zone, ` +
+      log(`Emissivity ${emissivity.toFixed(3)}, ${ui.infoType.textContent.toLowerCase()}, ` +
           `FIR ${8 << fir}: a new reading every ${state.refreshMs} ms.`);
     }
 
@@ -426,17 +439,17 @@
       const object = toCelsius(await smbusRead(RAM_TOBJ1));
       const object2 = state.dualZone ? toCelsius(await smbusRead(RAM_TOBJ2)) : null;
 
-      if (ambient === null || object === null) {
+      if (ambient === null || object === null || (state.dualZone && object2 === null)) {
         throw new Error("the sensor flagged the reading as invalid");
       }
-      ui.infoObject2.textContent = object2 === null ? "—" : `${object2.toFixed(2)} °C`;
-      return { object, ambient };
+      return { object, object2, ambient };
     }
 
     // Two series only, so hues are assigned in fixed order and never cycled.
     // Both steps are validated against this surface for the dark-mode lightness
     // band, chroma, CVD separation and contrast.
-    const SERIES = { object: "#1cab9d", ambient: "#c98208" };
+    const SERIES = { object: "#1cab9d", object2: "#8f7ff0", ambient: "#c98208" };
+    document.documentElement.style.setProperty("--series-object2", SERIES.object2);
     document.documentElement.style.setProperty("--series-object", SERIES.object);
     document.documentElement.style.setProperty("--series-ambient", SERIES.ambient);
 
@@ -467,6 +480,7 @@
       for (const s of data) {
         lo = Math.min(lo, s.object, s.ambient);
         hi = Math.max(hi, s.object, s.ambient);
+        if (s.object2 != null) { lo = Math.min(lo, s.object2); hi = Math.max(hi, s.object2); }
       }
       const pad = Math.max(0.5, (hi - lo) * 0.12);
       lo -= pad; hi += pad;
@@ -499,16 +513,24 @@
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
         ctx.beginPath();
-        data.forEach((s, i) => (i === 0 ? ctx.moveTo(x(i), y(s[key])) : ctx.lineTo(x(i), y(s[key]))));
+        // A series can have gaps (object 2 before a dual-zone part was connected).
+        let pen = false;
+        data.forEach((s, i) => {
+          if (s[key] == null) { pen = false; return; }
+          if (pen) ctx.lineTo(x(i), y(s[key])); else ctx.moveTo(x(i), y(s[key]));
+          pen = true;
+        });
         ctx.stroke();
 
         // Direct label at the line end, so identity never rests on colour alone.
         const last = data[data.length - 1];
+        if (last[key] == null) return;
         ctx.fillStyle = colour;
         ctx.textAlign = "left";
         ctx.fillText(last[key].toFixed(1), W - PAD.right + 7, y(last[key]));
       };
       line("ambient", SERIES.ambient);
+      if (data.some(s => s.object2 != null)) line("object2", SERIES.object2);
       line("object", SERIES.object);
 
       if (state.hoverIndex >= 0 && state.hoverIndex < data.length) {
@@ -518,7 +540,8 @@
         ctx.setLineDash([3, 3]);
         ctx.beginPath(); ctx.moveTo(hx, PAD.top); ctx.lineTo(hx, H - PAD.bottom); ctx.stroke();
         ctx.setLineDash([]);
-        for (const [key, colour] of [["object", SERIES.object], ["ambient", SERIES.ambient]]) {
+        for (const [key, colour] of [["object", SERIES.object], ["object2", SERIES.object2], ["ambient", SERIES.ambient]]) {
+          if (data[state.hoverIndex][key] == null) continue;
           ctx.fillStyle = colour;
           ctx.beginPath(); ctx.arc(hx, y(data[state.hoverIndex][key]), 4, 0, Math.PI * 2); ctx.fill();
           // A surface ring keeps the marker readable where the lines overlap.
@@ -544,6 +567,7 @@
       ui.tooltip.innerHTML =
         `${new Date(s.t).toLocaleTimeString()}<br>` +
         `<b style="color:${SERIES.object}">${s.object.toFixed(2)} °C</b> object<br>` +
+        (s.object2 != null ? `<b style="color:${SERIES.object2}">${s.object2.toFixed(2)} °C</b> object 2<br>` : "") +
         `<b style="color:${SERIES.ambient}">${s.ambient.toFixed(2)} °C</b> ambient`;
       ui.tooltip.style.opacity = "1";
       const tw = ui.tooltip.offsetWidth;
@@ -564,12 +588,14 @@
         return;
       }
       ui.readingsBody.innerHTML = rows.map(s =>
-        `<tr><td>${new Date(s.t).toLocaleTimeString()}</td><td>${s.object.toFixed(2)}</td><td>${s.ambient.toFixed(2)}</td></tr>`
+        `<tr><td>${new Date(s.t).toLocaleTimeString()}</td><td>${s.object.toFixed(2)}</td>`
+        + (state.dualZone ? `<td>${s.object2 != null ? s.object2.toFixed(2) : "—"}</td>` : "")
+        + `<td>${s.ambient.toFixed(2)}</td></tr>`
       ).join("");
     }
 
-    function addSample(object, ambient) {
-      state.samples.push({ t: Date.now(), object, ambient });
+    function addSample(object, object2, ambient) {
+      state.samples.push({ t: Date.now(), object, object2, ambient });
       if (state.samples.length > HISTORY) state.samples.shift();
 
       ui.heroValue.classList.remove("is-empty");
@@ -593,8 +619,8 @@
       while (state.streaming) {
         try {
           const started = performance.now();
-          const { object, ambient } = await readSample();
-          addSample(object, ambient);
+          const { object, object2, ambient } = await readSample();
+          addSample(object, object2, ambient);
           /* One read per refresh of the sensor, not as fast as the link goes */
           const wait = (state.refreshMs || 0) - (performance.now() - started);
           if (wait > 0) await sleep(wait);
