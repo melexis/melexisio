@@ -165,6 +165,8 @@
               <dt>Status</dt><dd><span id="badgeConn" class="badge text-bg-secondary">Disconnected</span></dd>
               <dt>Type</dt><dd id="infoType">—</dd>
               <dt>Emissivity</dt><dd id="infoEmis">—</dd>
+              <dt>FIR</dt><dd id="infoFir">—</dd>
+              <dt>IIR</dt><dd id="infoIir">—</dd>
               <dt>Sample</dt><dd id="infoSample">—</dd>
             </dl>
 
@@ -277,6 +279,12 @@
     const REFRESH_MS = { 4: [36, 53], 5: [44, 53], 6: [60, 90], 7: [93, 138] };
     const HISTORY = 240;
 
+    /* IIR filter, Config Register 1 bits 2..0 (datasheet, EEPROM table): the
+     * weight a1 of the new sample, b1 = 1 - a1 of the old value. 100 = 1 is no
+     * filter at all, as in the datasheet's default 0x9FB4; parts for other
+     * uses ship with their own setting (an MLX90614ESF-DCI reads 80 %). */
+    const IIR_WEIGHT = ["50 %", "25 %", "17 %", "13 %", "100 % (off)", "80 %", "67 %", "57 %"];
+
     /* PEC is a CRC-8 with x^8 + x^2 + x + 1 over every byte of the transaction,
      * the address bytes included. Both worked examples in the datasheet come out
      * of this: 0x30 for a read of RAM 0x07, 0x48 for a write to EEPROM 0x02. */
@@ -301,6 +309,7 @@
       canvas: els("trend"), chartEmpty: els("chartEmpty"), tooltip: els("tooltip"),
       chartSpan: els("chartSpan"), readingsBody: els("readingsBody"),
       infoEmis: els("infoEmis"), infoSample: els("infoSample"), infoType: els("infoType"),
+      infoFir: els("infoFir"), infoIir: els("infoIir"),
       legendObject2: els("legendObject2"), thObject2: els("thObject2"),
       medical: els("medical"), legendBody: els("legendBody"), thBody: els("thBody"),
     };
@@ -433,10 +442,13 @@
       ui.thObject2.hidden = !state.dualZone;
 
       const fir = (config1 >> 8) & 0x7;
+      const iir = IIR_WEIGHT[config1 & 0x7];
+      ui.infoFir.textContent = String(8 << fir);
+      ui.infoIir.textContent = iir;
       state.refreshMs = (REFRESH_MS[fir] || REFRESH_MS[4])[state.twoPixels ? 1 : 0];
 
       log(`Emissivity ${emissivity.toFixed(3)}, ${ui.infoType.textContent.toLowerCase()}, ` +
-          `FIR ${8 << fir}: a new reading every ${state.refreshMs} ms.`);
+          `FIR ${8 << fir}, IIR ${iir}: a new reading every ${state.refreshMs} ms.`);
     }
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
