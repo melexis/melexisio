@@ -243,10 +243,20 @@
   /* Every page carries the same toggle beside Connect, ticked while the picker
      is filtered to the board; this script loads after the markup, so it wires
      them here rather than in each page. */
+  /* The Melexis IO board has no radio — Bluetooth is how an ESP32 board is
+     reached — so anything marked data-unfiltered-only (the Bluetooth button)
+     is shown only while the filter is off. */
+  const showUnfilteredOnly = (filtered) => {
+    for (const el of document.querySelectorAll("[data-unfiltered-only]")) el.hidden = filtered;
+  };
   for (const box of document.querySelectorAll("input[data-port-filter]")) {
     box.checked = !listAllPorts();
-    box.addEventListener("change", () => setListAllPorts(!box.checked));
+    box.addEventListener("change", () => {
+      setListAllPorts(!box.checked);
+      showUnfilteredOnly(box.checked);
+    });
   }
+  showUnfilteredOnly(!listAllPorts());
 
   /* ---- How to open the port ----
    *
