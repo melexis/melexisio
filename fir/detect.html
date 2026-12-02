@@ -163,12 +163,13 @@
 
             <label class="form-label mt-3" for="busSpeed" style="font-size:.75rem">Bus speed</label>
             <select id="busSpeed" class="form-select form-select-sm">
-              <option value="100k">100 kHz</option>
-              <option value="400k" selected>400 kHz</option>
+              <option value="100k" selected>100 kHz</option>
+              <option value="400k">400 kHz</option>
               <option value="1000k">1 MHz</option>
             </select>
             <div class="form-text" style="font-size:.6875rem">
-              A slow bus is the more forgiving one for a scan; raise it only if a device needs it.
+              100 kHz is within spec for every sensor here; the MLX90614 is an SMBus part,
+              specified for 10 to 100 kHz. Each chip page sets its own speed when it opens.
             </div>
 
             <div class="form-check mt-3">
