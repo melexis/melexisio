@@ -1083,12 +1083,19 @@
     // LF only: the melexis_io parser strips just the trailing \n, so CR+LF
     // would leave a stray \r glued to the argument and the command is rejected.
     const DFU_ENTER_COMMAND = ":syst:dfu 42\n";
+    // Melexis IO's vendor id. Its ports are tried first; other granted ports
+    // stay in the list after them, since other boards may take the command.
+    const MELEXIS_VENDOR_ID = 0x03e9;
 
     // The Terminal page runs in its own document and cannot hand over its open
     // port. Ports the user already granted to this origin are visible here
     // though, so open one briefly and ask the board to reboot into its
     // bootloader — that saves doing it by hand before every flash.
     // Best effort throughout: any failure just falls through to the picker.
+    //
+    // Only "Entering DFU" counts as success. Before, the first port that
+    // opened ended the search whatever it answered, so a granted ST-LINK or
+    // ESP32 port listed first took the command and the board never saw it.
     async function requestDfuModeOverSerial() {
       if (!navigator.serial) {
         return false;
@@ -1102,46 +1109,57 @@
       }
 
       if (!ports.length) {
+        log("No serial port granted to this site yet; put the board into DFU mode yourself, or connect it once in the Terminal.");
         return false;
       }
 
+      const isMelexis = (port) => port.getInfo?.().usbVendorId === MELEXIS_VENDOR_ID;
+      ports = [...ports.filter(isMelexis), ...ports.filter((port) => !isMelexis(port))];
+
       for (const port of ports) {
+        const name = describeSerialPort(port);
         let isOpen = false;
         try {
           await port.open({ baudRate: 115200 });
           isOpen = true;
 
-          const writer = port.writable.getWriter();
-          try {
-            await writer.write(new TextEncoder().encode(DFU_ENTER_COMMAND));
-          } finally {
-            writer.releaseLock();
-          }
+          // An empty line first: whatever the board's line buffer still holds
+          // (a half-typed command from the Terminal, noise) ends there and is
+          // answered and dropped, rather than being glued in front of the
+          // command, which then came back "Unknown command".
+          await writeSerial(port, "\n");
+          await readSerialUntil(port, /\)>/, 300);
 
-          const reply = await readSerialBriefly(port, 600);
-
-          // The firmware answers, then reboots after ~0.5 s and the CDC port
-          // disappears, so closing is expected to fail on the success path.
-          isOpen = false;
-          try {
-            await port.close();
-          } catch {
-            /* already gone */
-          }
+          await writeSerial(port, DFU_ENTER_COMMAND);
+          const reply = await readSerialUntil(port, /entering dfu|\(error\)|unknown command/i, 1000);
 
           if (/entering dfu/i.test(reply)) {
-            log("Board acknowledged :syst:dfu 42 — rebooting into the bootloader.");
-          } else if (/\(ERROR\)|unknown command/i.test(reply)) {
-            log("Serial device rejected :syst:dfu 42; put the board into DFU mode yourself.");
-            return false;
-          } else {
-            log("Sent :syst:dfu 42 to the serial port.");
+            // The firmware reboots ~0.5 s later and the CDC port disappears,
+            // so closing may fail here.
+            isOpen = false;
+            try {
+              await port.close();
+            } catch {
+              /* already gone */
+            }
+            log(`Board on ${name} acknowledged :syst:dfu 42 — rebooting into the bootloader.`);
+            // Let the bootloader enumerate before the WebUSB picker opens.
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            return true;
           }
 
-          // Let the bootloader enumerate before the WebUSB picker opens.
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-          return true;
+          if (/\(error\)|unknown command/i.test(reply)) {
+            log(`${name} rejected :syst:dfu 42.`);
+          } else {
+            log(`${name} did not answer :syst:dfu 42.`);
+          }
         } catch (error) {
+          if (String(error?.name) === "InvalidStateError") {
+            log(`${name} is busy — disconnect it in the Terminal tab if the board does not appear in DFU mode.`);
+          } else {
+            log(`${name} could not be used: ${error?.message || error}`);
+          }
+        } finally {
           if (isOpen) {
             try {
               await port.close();
@@ -1149,16 +1167,33 @@
               /* ignore */
             }
           }
-          if (String(error?.name) === "InvalidStateError") {
-            log("Serial port is busy — disconnect it in the Terminal tab if the board does not appear in DFU mode.");
-          }
         }
       }
 
+      log("No granted serial port took :syst:dfu 42; put the board into DFU mode yourself.");
       return false;
     }
 
-    async function readSerialBriefly(port, timeoutMs) {
+    function describeSerialPort(port) {
+      const info = port.getInfo?.() ?? {};
+      if (!Number.isInteger(info.usbVendorId)) {
+        return "Serial port";
+      }
+      const hex = (value) => (value ?? 0).toString(16).padStart(4, "0");
+      return `Serial port ${hex(info.usbVendorId)}:${hex(info.usbProductId)}`;
+    }
+
+    async function writeSerial(port, text) {
+      const writer = port.writable.getWriter();
+      try {
+        await writer.write(new TextEncoder().encode(text));
+      } finally {
+        writer.releaseLock();
+      }
+    }
+
+    // Reads until `until` matches what came in or `timeoutMs` passes.
+    async function readSerialUntil(port, until, timeoutMs) {
       if (!port.readable) {
         return "";
       }
@@ -1177,7 +1212,7 @@
             break;
           }
           text += new TextDecoder().decode(chunk.value);
-          if (text.includes(")>")) {
+          if (until.test(text)) {
             break;
           }
         }
