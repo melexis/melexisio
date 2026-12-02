@@ -485,7 +485,7 @@
 
     async function readDeviceInfo() {
       const id = await memRead(ADDR.id, 4);
-      ui.infoId.textContent = Array.from(id, w => w.toString(16).toUpperCase().padStart(4, "0")).join(" ");
+      ui.infoId.textContent = Array.from(id, w => w.toString(16).toUpperCase().padStart(4, "0")).join("-");
 
       /* Byte order straight from MLX90642_GetFWver(): the middle field is the
        * LOW byte of the second word, not the low byte of the first. An early part
