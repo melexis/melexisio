@@ -217,7 +217,7 @@
             <input id="slaveAddr" class="form-control form-control-sm" type="text"
                    spellcheck="false" autocomplete="off" value="0x66">
             <div class="form-text" style="font-size:.6875rem">
-              7-bit, 0x08 to 0x77. Detect passes the address it found; the last one used here is
+              7-bit, 0x00 to 0x7F. Detect passes the address it found; the last one used here is
               remembered. Applies on the next connect.
             </div>
           </div>
@@ -688,7 +688,7 @@
 
     function validAddress(value) {
       const parsed = parseInt(String(value).trim().replace(/^0x/i, ""), 16);
-      return Number.isInteger(parsed) && parsed >= 0x08 && parsed <= 0x77 ? parsed : null;
+      return Number.isInteger(parsed) && parsed >= 0x00 && parsed <= 0x7F ? parsed : null;
     }
 
     function initialAddress() {
@@ -715,7 +715,7 @@
       const parsed = validAddress(ui.slaveAddr.value);
       if (parsed === null) {
         ui.slaveAddr.value = hex(state.slave);
-        log("Address must be 7-bit hex between 0x08 and 0x77.");
+        log("Address must be 7-bit hex between 0x00 and 0x7F.");
         return;
       }
       applyAddress(parsed);

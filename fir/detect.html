@@ -123,7 +123,7 @@
       <div class="col-12 col-lg-8">
         <div class="card">
           <div class="card-body">
-            <h2>Bus map — 0x08 to 0x77</h2>
+            <h2>Bus map — 0x01 to 0x7F</h2>
             <div id="busMap" class="bus-map"></div>
 
             <h2>Devices</h2>
@@ -244,7 +244,11 @@
       MLX90614: "mlx90614.html",
     };
 
-    const FIRST_ADDR = 0x08, LAST_ADDR = 0x77;
+    /* Every 7-bit address but 0x00. Melexis parts take any address their
+     * EEPROM holds, the I2C reserved ones included, and the board puts each on
+     * the bus as it is. 0x00 is left out: every MLX90614 answers it whatever
+     * its own address, so it would list that part twice. */
+    const FIRST_ADDR = 0x01, LAST_ADDR = 0x7F;
     const KNOWN_ADDRS = [0x33, 0x3A, 0x66];
     const PROBE_TIMEOUT = 600;
 
@@ -524,11 +528,13 @@
     function buildBusMap() {
       ui.busMap.replaceChildren();
       state.cells.clear();
-      for (let addr = FIRST_ADDR; addr <= LAST_ADDR; addr++) {
+      // From 0x00, so the map is 8 full rows of 16 that line up with the hex digits.
+      for (let addr = 0x00; addr <= LAST_ADDR; addr++) {
         const cell = document.createElement("div");
-        cell.className = "bus-cell";
+        cell.className = addr < FIRST_ADDR ? "bus-cell is-skipped" : "bus-cell";
         cell.textContent = addr.toString(16).toUpperCase().padStart(2, "0");
-        cell.title = hex2(addr);
+        cell.title = addr < FIRST_ADDR
+          ? `${hex2(addr)}: not scanned, every MLX90614 answers it` : hex2(addr);
         ui.busMap.append(cell);
         state.cells.set(addr, cell);
       }
