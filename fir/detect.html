@@ -143,18 +143,22 @@
               <dt>Identified</dt><dd id="infoNamed">—</dd>
             </dl>
 
-            <label class="form-label mt-3" for="lineSettings" style="font-size:.75rem">Line settings</label>
-            <select id="lineSettings" class="form-select form-select-sm">
-              <option value="auto" selected>Automatic — from the device</option>
-              <option value="115200,8,none,1">115200 8N1 — Melexis IO, ESP32</option>
-              <option value="115200,7,odd,2">115200 7O2 — ST-Link UART</option>
-              <option value="921600,8,none,1">921600 8N1</option>
-              <option value="921600,7,odd,2">921600 7O2</option>
-              <option value="9600,8,none,1">9600 8N1</option>
-            </select>
-            <div class="form-text" style="font-size:.6875rem">
-              The board's USB CDC ignores these and an ESP32 wants 8N1, so automatic
-              only changes anything for an ST-Link, whose UART needs 7O2.
+            <!-- Only for a device other than the board: its USB CDC ignores line
+                 settings, so with the picker filtered to it there is nothing to set. -->
+            <div id="lineBlock">
+              <label class="form-label mt-3" for="lineSettings" style="font-size:.75rem">Line settings</label>
+              <select id="lineSettings" class="form-select form-select-sm">
+                <option value="auto" selected>Automatic — from the device</option>
+                <option value="115200,8,none,1">115200 8N1 — Melexis IO, ESP32</option>
+                <option value="115200,7,odd,2">115200 7O2 — ST-Link UART</option>
+                <option value="921600,8,none,1">921600 8N1</option>
+                <option value="921600,7,odd,2">921600 7O2</option>
+                <option value="9600,8,none,1">9600 8N1</option>
+              </select>
+              <div class="form-text" style="font-size:.6875rem">
+                The board's USB CDC ignores these and an ESP32 wants 8N1, so automatic
+                only changes anything for an ST-Link, whose UART needs 7O2.
+              </div>
             </div>
 
             <label class="form-label mt-3" for="busSpeed" style="font-size:.75rem">Bus speed</label>
@@ -243,6 +247,7 @@
       infoBoard: els("infoBoard"), infoFirmware: els("infoFirmware"),
       infoProbed: els("infoProbed"), infoFound: els("infoFound"), infoNamed: els("infoNamed"),
       busSpeed: els("busSpeed"), quickScan: els("quickScan"), lineSettings: els("lineSettings"),
+      lineBlock: els("lineBlock"), portFilter: els("portFilter"),
     };
 
     const state = {
@@ -731,7 +736,9 @@
 
     /* Automatic asks the device; anything else is the operator overruling it. */
     function lineSettings(port) {
-      if (ui.lineSettings.value === "auto") return window.melexisSerial.lineOptions(port);
+      /* Hidden while the picker shows the board only, and then a choice made
+         earlier must not apply unseen. */
+      if (ui.lineBlock.hidden || ui.lineSettings.value === "auto") return window.melexisSerial.lineOptions(port);
       const [baudRate, dataBits, parity, stopBits] = ui.lineSettings.value.split(",");
       return {
         baudRate: parseInt(baudRate, 10),
@@ -874,6 +881,12 @@
     ui.btnScan.addEventListener("click", scan);
     ui.btnDisconnect.addEventListener("click", disconnect);
     window.addEventListener("beforeunload", () => { disconnect(); });
+
+    /* Line settings mean something only for a device other than the board, so
+       they are shown only once the picker is opened up to such devices. */
+    const showLineSettings = () => { ui.lineBlock.hidden = ui.portFilter.checked; };
+    ui.portFilter.addEventListener("change", showLineSettings);
+    showLineSettings();
 
     buildBusMap();
     setConnected(false);
