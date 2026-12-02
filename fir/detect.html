@@ -569,12 +569,15 @@
 
       const cWhy = document.createElement("td");
       cWhy.className = "evidence";
-      /* Each " · " part stays on one line, so the line breaks between parts and
-       * never inside a chip ID or a register value. */
-      result.evidence.split(" · ").forEach((part, i) => {
-        if (i) cWhy.append("\u00a0· ");  // the dot ends a line, never starts one
+      /* The line may break at any space but never inside a word, so a chip ID
+       * (1510-8F2B-F193-1B00) or a register value stays whole while the cell
+       * still narrows to fit the card. A " · " separator ends a line, never
+       * starts one. */
+      result.evidence.split(" ").forEach((word, i) => {
+        if (word === "·") { cWhy.append("\u00a0·"); return; }
+        if (i) cWhy.append(" ");
         const span = document.createElement("span");
-        span.textContent = part;
+        span.textContent = word;
         cWhy.append(span);
       });
 
