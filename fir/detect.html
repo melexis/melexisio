@@ -706,6 +706,10 @@
       ui.btnConnect.disabled = connected;
       ui.btnConnectBle.disabled = connected;
       ui.btnScan.disabled = !connected;
+      /* Once the board is open, Scan is the next thing to press, so it takes
+         over the green that Connect had. */
+      ui.btnScan.classList.toggle("btn-primary", connected);
+      ui.btnScan.classList.toggle("btn-outline-secondary", !connected);
       ui.btnDisconnect.disabled = !connected;
       if (!connected) {
         ui.infoBoard.textContent = "—";
