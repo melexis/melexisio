@@ -258,6 +258,60 @@
   }
   showUnfilteredOnly(!listAllPorts());
 
+  /* ---- A notice the operator actually sees ----
+   *
+   * The SCPI log is where the details go, but it sits below the fold and
+   * nobody reads it while watching a chart. A stream that stops, or a sensor
+   * that does not answer, says so here too: a small panel in the corner that
+   * blocks nothing, goes away by itself, and can be closed.
+   */
+  const NOTICE_MS = 10000;
+  let noticeBox = null;
+
+  function notify(message) {
+    if (!noticeBox) {
+      const style = document.createElement("style");
+      style.textContent = `
+        .mx-notices { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+          z-index: 1080; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+        .mx-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+          border: 1px solid var(--clr-border, #2b4a57); border-left: 3px solid #e0a100;
+          border-radius: 6px; background: var(--clr-surface, #022b3a); color: var(--clr-text, #e6eef2);
+          font-size: .8125rem; line-height: 1.45; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+        .mx-notice p { margin: 0; flex: 1; }
+        .mx-notice button { border: 0; background: none; color: inherit; opacity: .7;
+          font-size: 1rem; line-height: 1; padding: 0 2px; cursor: pointer; }
+        .mx-notice button:hover { opacity: 1; }`;
+      document.head.append(style);
+      noticeBox = document.createElement("div");
+      noticeBox.className = "mx-notices";
+      noticeBox.setAttribute("role", "status");
+      noticeBox.setAttribute("aria-live", "polite");
+      document.body.append(noticeBox);
+    }
+    /* Pressing Start again with the sensor still missing repeats the same
+       message; one panel with a fresh timer says it as well as a stack. */
+    for (const shown of noticeBox.children) {
+      if (shown.firstChild.textContent === message) {
+        clearTimeout(shown.timer);
+        shown.timer = setTimeout(() => shown.remove(), NOTICE_MS);
+        return;
+      }
+    }
+    const item = document.createElement("div");
+    item.className = "mx-notice";
+    const text = document.createElement("p");
+    text.textContent = message;
+    const close = document.createElement("button");
+    close.type = "button";
+    close.setAttribute("aria-label", "Dismiss");
+    close.textContent = "\u00d7";
+    close.addEventListener("click", () => item.remove());
+    item.append(text, close);
+    noticeBox.append(item);
+    item.timer = setTimeout(() => item.remove(), NOTICE_MS);
+  }
+
   /* ---- How to open the port ----
    *
    * Detect is where a session starts and where the line is chosen, so it hands
@@ -499,6 +553,7 @@
 
   window.melexisSerial = {
     describe,
+    notify,
     requestPort,
     pickerHint,
     listAllPorts,

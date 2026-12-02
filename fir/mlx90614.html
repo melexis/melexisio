@@ -95,6 +95,10 @@
     table.readings th { color: var(--clr-text-muted); font-weight: 500; text-align: right; padding: 2px 8px; }
     table.readings td { text-align: right; padding: 2px 8px; }
     table.readings th:first-child, table.readings td:first-child { text-align: left; }
+    /* The last reading stays on screen when the sensor stops answering; dimmed,
+       so it is not taken for a live one. */
+    [data-readout] { transition: opacity 200ms ease; }
+    [data-readout].is-stale { opacity: .4; }
   </style>
 </head>
 <body>
@@ -125,7 +129,7 @@
     </div>
 
     <div class="row g-3">
-      <div class="col-12 col-lg-8">
+      <div class="col-12 col-lg-8" data-readout>
         <div class="card">
           <div class="card-body">
             <h2>Object temperature</h2>
@@ -598,6 +602,13 @@
           if (!state.streaming) break;
           log(`Reading failed: ${error.message}`);
           stopStreaming();
+          if (state.handleLost) {
+            window.melexisSerial.notify("Stopped: the browser lost the board. Unplug it and plug it back in.");
+          } else {
+            showSensor(false);
+            window.melexisSerial.notify(`Stopped: the MLX90614 at ${hex(state.slave)} did not answer `
+              + `(${error.message}). Press Start to try again.`);
+          }
           break;
         }
       }
@@ -611,7 +622,16 @@
       ui.btnStream.classList.toggle("btn-outline-secondary", !primary);
     }
 
-    function startStreaming() {
+    async function startStreaming() {
+      if (state.starting) return;
+      if (!state.sensorReady) {
+        state.starting = true;
+        try {
+          if (!await openSensor()) return;
+        } finally {
+          state.starting = false;
+        }
+      }
       state.streaming = true;
       state.lastSampleAt = 0;
       ui.btnStream.textContent = "Stop";
@@ -637,6 +657,7 @@
       ui.btnDisconnect.disabled = !connected;
       ui.slaveAddr.disabled = connected;
       if (!connected) {
+        state.sensorReady = false;
         ui.heroValue.classList.add("is-empty");
         ui.heroValue.textContent = "—";
         ui.heroAmbient.classList.add("is-empty");
@@ -810,7 +831,7 @@
         setConnected(true);
         claim.announce(await window.melexisSerial.indexOfPort(state.port));
         log(`Serial port open: ${window.melexisSerial.describe(state.port)}, ${window.melexisSerial.describeLine(window.melexisSerial.lineOptions(state.port))}.`);
-        await afterConnect();
+        await openSensor();
       } catch (error) {
         if (error && error.name === "NotFoundError") {
           log("Port selection cancelled.");
@@ -827,6 +848,42 @@
     /* The same firmware answers over BLE, and everything above scpi() is the
        same either way; js/serial-port.js explains the device side of it. */
     /* What a session needs once it has a way to talk, whichever way that is. */
+    /* The board and the sensor fail separately. A sensor that does not answer
+       used to close the port as well, so the page dropped a healthy board a few
+       seconds after Connect without a word. Now the board stays connected, the
+       status says the sensor is missing, and Start tries it again. */
+    async function openSensor() {
+      try {
+        await afterConnect();
+        showSensor(true);
+        return true;
+      } catch (error) {
+        if (state.handleLost || !state.link) throw error;      // the board itself is gone
+        showSensor(false);
+        log(`No answer from the sensor: ${error.message}`);
+        window.melexisSerial.notify(`No MLX90614 answered at ${hex(state.slave)}. `
+          + "The board stays connected: check the sensor, then press Start.");
+        return false;
+      }
+    }
+
+    function showSensor(ready) {
+      state.sensorReady = ready;
+      document.querySelector("[data-readout]").classList.toggle("is-stale", !ready && Boolean(state.samples.length >= 2));
+      ui.badgeConn.className = ready ? "badge text-bg-success" : "badge text-bg-warning";
+      ui.badgeConn.textContent = ready ? "Connected" : "No sensor";
+      /* Over a chart or an image that is already there the overlay would sit
+         on top of the data; the badge and the notice say it, so it is only
+         used while there is nothing to cover. */
+      if (!ready && state.samples.length >= 2) {
+        ui.chartEmpty.hidden = true;
+      } else if (!ready) {
+        ui.chartEmpty.hidden = false;
+        ui.chartEmpty.textContent = "No MLX90614 answered at " + hex(state.slave)
+          + ". Check the wiring and the address, then press Start.";
+      }
+    }
+
     async function afterConnect() {
       await scpi(":I2C:INIT");
       // SMBus on this part is specified for 10-100 kHz; the other pages here
@@ -849,7 +906,7 @@
         state.rxBuffer = "";
         setConnected(true);
         log(`Connected to ${state.link.name} over Bluetooth.`);
-        await afterConnect();
+        await openSensor();
       } catch (error) {
         if (error?.name === "NotFoundError") { log("No device selected."); return; }
         log(`Bluetooth connection failed: ${error.message}`);
