@@ -154,7 +154,7 @@
       <div class="col-12 col-lg-4">
         <div class="card mb-3">
           <div class="card-body">
-            <h2>Device</h2>
+            <h2>MLX90632</h2>
             <dl class="kv">
               <dt>Status</dt><dd><span id="badgeConn" class="badge text-bg-secondary">Disconnected</span></dd>
               <dt>EEPROM</dt><dd id="infoVersion">—</dd>
@@ -721,10 +721,19 @@
       }
     }
 
+    /* Start is the next thing to press once the board is connected, so it is
+       green; Stop, and Start before there is anything to start, are not. */
+    function paintStream() {
+      const primary = !ui.btnStream.disabled && !state.streaming;
+      ui.btnStream.classList.toggle("btn-primary", primary);
+      ui.btnStream.classList.toggle("btn-outline-secondary", !primary);
+    }
+
     function startStreaming() {
       state.streaming = true;
       state.lastSampleAt = 0;
       ui.btnStream.textContent = "Stop";
+      paintStream();
       log("Reading continuously.");
       streamLoop();
     }
@@ -732,6 +741,7 @@
     function stopStreaming() {
       state.streaming = false;
       ui.btnStream.textContent = "Start";
+      paintStream();
       ui.infoSample.textContent = "—";
     }
 
@@ -741,6 +751,7 @@
       ui.btnConnect.disabled = connected;
       ui.btnConnectBle.disabled = connected;
       ui.btnStream.disabled = !connected;
+      paintStream();
       ui.btnDisconnect.disabled = !connected;
       ui.slaveAddr.disabled = connected;
       if (!connected) {
