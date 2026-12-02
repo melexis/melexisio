@@ -566,7 +566,7 @@
       /* Each " · " part stays on one line, so the line breaks between parts and
        * never inside a chip ID or a register value. */
       result.evidence.split(" · ").forEach((part, i) => {
-        if (i) cWhy.append(" · ");
+        if (i) cWhy.append("\u00a0· ");  // the dot ends a line, never starts one
         const span = document.createElement("span");
         span.textContent = part;
         cWhy.append(span);
