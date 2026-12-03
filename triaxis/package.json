@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Marks triaxis/*.js as ES modules so `node triaxis/angle_calib.test.mjs` resolves angle_calib.js as ESM (the browser ignores this file).",
   "scripts": {
-    "test": "node angle_calib.test.mjs"
+    "test": "node angle_calib.test.mjs && node dvk90396/dvk.test.mjs && node dvk90396/link.test.mjs && node offline.test.mjs",
+    "build:offline": "node build-offline.mjs"
   }
 }
