@@ -329,6 +329,20 @@
       color: var(--clr-danger);
     }
 
+    .driver-help {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border: 1px solid var(--clr-danger);
+      border-radius: var(--radius-md);
+      color: var(--clr-text-muted);
+      font-size: 0.75rem;
+      line-height: 1.55;
+    }
+
+    .driver-help strong { color: var(--clr-text); }
+    .driver-help ol { margin: 6px 0 0; padding-left: 18px; }
+    .driver-help code { white-space: nowrap; }
+
     ul {
       margin: 0;
       padding-left: 18px;
@@ -414,6 +428,16 @@
           <button id="disconnectButton" type="button" class="ghost" disabled>Disconnect</button>
           <button id="installButton" type="button" class="ghost" hidden>Install Locally</button>
         </div>
+        <div id="driverHelp" class="driver-help" hidden>
+          <strong>Windows needs the WinUSB driver for the bootloader.</strong>
+          The browser can see the board but not open it. Once per computer:
+          <ol>
+            <li>Download and run <a href="../bin/drivers/stm32_dfu_winusb_setup_x64.exe" download>stm32_dfu_winusb_setup_x64.exe</a>
+              (2.8 MB, signed by Melexis; 64-bit Windows 10 and 11). It asks for administrator rights and installs
+              ST's WinUSB driver for the bootloader, in place of an older ST driver if there is one.</li>
+            <li>Unplug and replug the board, or put it into DFU mode again, then Connect Device again.</li>
+          </ol>
+        </div>
       </article>
 
       <article class="card">
@@ -422,6 +446,9 @@
           <li>The selected USB interface must expose DFU class <code>0xfe/0x01</code>. STM DfuSe mode commonly uses protocol <code>0x02</code>.</li>
           <li>The app parses the DfuSe target table and writes each element to its declared flash address.</li>
           <li>If the device disconnects after manifestation, that is normal for many STM bootloaders.</li>
+          <li>Windows: the bootloader needs the WinUSB driver, once per computer —
+            <a href="../bin/drivers/stm32_dfu_winusb_setup_x64.exe" download>stm32_dfu_winusb_setup_x64.exe</a> (signed by Melexis).
+            Linux, macOS, ChromeOS and Android need nothing.</li>
         </ul>
       </article>
     </section>
@@ -478,6 +505,7 @@
       disconnectButton: document.getElementById("disconnectButton"),
       flashButton: document.getElementById("flashButton"),
       installButton: document.getElementById("installButton"),
+      driverHelp: document.getElementById("driverHelp"),
     };
 
     const appState = {
@@ -491,6 +519,7 @@
     };
 
     const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+    const IS_WINDOWS = (navigator.userAgentData?.platform || navigator.userAgent).includes("Win");
 
     function log(message, kind = "info") {
       const line = `[${new Date().toLocaleTimeString()}] ${message}`;
@@ -1252,11 +1281,23 @@
       }
 
       const selected = matches[0];
-      await device.open();
-      if (device.configuration?.configurationValue !== selected.configurationValue) {
-        await device.selectConfiguration(selected.configurationValue);
+      /* On Windows WebUSB opens only a device bound to WinUSB, and Windows does
+       * not bind the STM32 bootloader to it on its own: the device is listed,
+       * then open or claim fails with "Access denied". */
+      elements.driverHelp.hidden = true;
+      try {
+        await device.open();
+        if (device.configuration?.configurationValue !== selected.configurationValue) {
+          await device.selectConfiguration(selected.configurationValue);
+        }
+        await device.claimInterface(selected.interfaceNumber);
+      } catch (error) {
+        if (IS_WINDOWS) {
+          elements.driverHelp.hidden = false;
+          throw new Error(`${error.message} The bootloader has no WinUSB driver on this computer: see the box under the buttons.`);
+        }
+        throw error;
       }
-      await device.claimInterface(selected.interfaceNumber);
       await device.selectAlternateInterface(selected.interfaceNumber, selected.alternateSetting);
 
       let transferSize = Number.parseInt(elements.transferSize.value, 10);
