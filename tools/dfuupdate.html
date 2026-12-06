@@ -267,14 +267,6 @@
       filter: brightness(1.1);
     }
 
-    /* Opened as dfuupdate.html#windows-driver from another tool: show which card. */
-    .card:target {
-      border-color: var(--clr-accent);
-      box-shadow: 0 0 0 1px var(--clr-accent);
-    }
-
-    #windows-driver ul { margin-top: 14px; }
-
     button:hover:enabled {
       transform: translateY(-1px);
       box-shadow: 0 4px 18px var(--clr-accent-glow);
@@ -346,19 +338,22 @@
       color: var(--clr-danger);
     }
 
-    .driver-help {
-      margin-top: 14px;
-      padding: 12px 14px;
-      border: 1px solid var(--clr-danger);
-      border-radius: var(--radius-md);
+    .driver-dialog {
+      width: min(560px, calc(100vw - 32px));
+      padding: 22px;
+      border: 1px solid var(--clr-border);
+      border-radius: var(--radius-lg);
+      background: var(--clr-surface);
       color: var(--clr-text-muted);
-      font-size: 0.75rem;
+      font-size: 0.8125rem;
       line-height: 1.55;
     }
 
-    .driver-help strong { color: var(--clr-text); }
-    .driver-help ol { margin: 6px 0 0; padding-left: 18px; }
-    .driver-help code { white-space: nowrap; }
+    .driver-dialog::backdrop { background: rgba(0, 10, 15, 0.7); }
+    .driver-dialog h2 { margin: 0 0 12px; color: var(--clr-text); font-size: 1rem; }
+    .driver-dialog ol { padding-left: 18px; }
+    .driver-dialog li + li { margin-top: 6px; }
+    .driver-dialog code { color: var(--clr-text); }
 
     ul {
       margin: 0;
@@ -438,17 +433,6 @@
         <div id="deviceSummary" class="summary">No DFU device selected.</div>
         <progress id="progressBar" max="100" value="0"></progress>
         <div id="progressLabel" class="status-line">Idle.</div>
-        <div id="driverHelp" class="driver-help" hidden>
-          <strong>Windows needs the WinUSB driver for the bootloader.</strong>
-          The browser can see the board but not open it. Once per computer:
-          <ol>
-            <li>Download and run <a href="../bin/drivers/stm32_dfu_winusb_setup_x64.exe" download>stm32_dfu_winusb_setup_x64.exe</a>
-              (2.8 MB, signed by Melexis; 64-bit Windows 10 and 11). It asks for administrator rights and installs
-              ST's WinUSB driver for the bootloader, in place of an older ST driver if there is one.</li>
-            <li>Unplug and replug the board, or put it into DFU mode again, then Connect Device again.</li>
-          </ol>
-          More in <a href="#windows-driver">Windows driver</a> below.
-        </div>
         <div class="actions">
           <button id="connectButton" type="button">Connect Device</button>
           <button id="flashButton" type="button" disabled>Flash Firmware</button>
@@ -463,33 +447,41 @@
           <li>The selected USB interface must expose DFU class <code>0xfe/0x01</code>. STM DfuSe mode commonly uses protocol <code>0x02</code>.</li>
           <li>The app parses the DfuSe target table and writes each element to its declared flash address.</li>
           <li>If the device disconnects after manifestation, that is normal for many STM bootloaders.</li>
-          <li>Windows needs a driver for the bootloader once per computer: see <a href="#windows-driver">Windows driver</a>.</li>
+          <li>Windows needs a driver for the bootloader, once per computer.</li>
         </ul>
+        <div class="actions">
+          <button id="driverButton" type="button" class="ghost">Windows Driver</button>
+        </div>
       </article>
 
-      <!-- Linked as dfuupdate.html#windows-driver from desktop tools that need
-           the same driver: keep the id. -->
-      <article class="card" id="windows-driver">
-        <h2>Windows driver</h2>
-        <p class="hint">
-          On Windows the STM32 USB DFU bootloader (<code>USB\VID_0483&amp;PID_DF11</code>, "STM32 BOOTLOADER")
-          needs the WinUSB driver, once per computer. This page needs it, and so does any tool that flashes a
-          board over USB DFU, such as STM32CubeProgrammer. Linux, macOS, ChromeOS and Android need nothing.
-        </p>
-        <div class="actions">
-          <a class="button" href="../bin/drivers/stm32_dfu_winusb_setup_x64.exe" download>Download the driver setup</a>
-        </div>
-        <ul>
-          <li><code>stm32_dfu_winusb_setup_x64.exe</code>, 2.8 MB, signed by Melexis, for 64-bit Windows 10 and 11.</li>
-          <li>Run it and allow it administrator rights. It installs ST's STM32 Bootloader WinUSB driver, signed by
-            Microsoft, and takes the bootloader over from an older ST driver (STTube, from DfuSe) if there is one.</li>
-          <li>Then unplug and replug the board, or put it into DFU mode again.</li>
-        </ul>
-      </article>
     </section>
 
     <section id="statusLog" class="status" aria-live="polite"></section>
   </main>
+
+  <!-- Opened by Windows Driver in Notes, by a failed connect on Windows, and
+       by a link to dfuupdate.html#windows-driver: desktop tools that need the
+       same driver send their users there, so keep the id. -->
+  <dialog id="windows-driver" class="driver-dialog" aria-labelledby="driverTitle">
+    <h2 id="driverTitle">Windows driver</h2>
+    <p>
+      On Windows the STM32 USB DFU bootloader (<code>USB\VID_0483&amp;PID_DF11</code>, "STM32 BOOTLOADER")
+      needs the WinUSB driver, once per computer. Without it the board is listed but cannot be opened.
+      This page needs it, and so does any tool that flashes a board over USB DFU, such as STM32CubeProgrammer.
+      Linux, macOS, ChromeOS and Android need nothing.
+    </p>
+    <ol>
+      <li>Download <a href="../bin/drivers/stm32_dfu_winusb_setup_x64.exe" download>stm32_dfu_winusb_setup_x64.exe</a>
+        (2.8 MB, signed by Melexis, 64-bit Windows 10 and 11).</li>
+      <li>Run it and allow it administrator rights. It installs ST's STM32 Bootloader WinUSB driver, signed by
+        Microsoft, and takes the bootloader over from an older ST driver (STTube, from DfuSe) if there is one.</li>
+      <li>Unplug and replug the board, or put it into DFU mode again, then Connect Device.</li>
+    </ol>
+    <div class="actions">
+      <a class="button" href="../bin/drivers/stm32_dfu_winusb_setup_x64.exe" download>Download the driver setup</a>
+      <button id="driverClose" type="button" class="ghost">Close</button>
+    </div>
+  </dialog>
 
   <script>
     const DFU = {
@@ -539,7 +531,9 @@
       runAppButton: document.getElementById("runAppButton"),
       disconnectButton: document.getElementById("disconnectButton"),
       flashButton: document.getElementById("flashButton"),
-      driverHelp: document.getElementById("driverHelp"),
+      driverDialog: document.getElementById("windows-driver"),
+      driverButton: document.getElementById("driverButton"),
+      driverClose: document.getElementById("driverClose"),
     };
 
     const appState = {
@@ -552,6 +546,10 @@
     };
 
     const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+    function openDriverDialog() {
+      if (!elements.driverDialog.open) elements.driverDialog.showModal();
+    }
     const IS_WINDOWS = (navigator.userAgentData?.platform || navigator.userAgent).includes("Win");
 
     function log(message, kind = "info") {
@@ -1309,8 +1307,7 @@
        * listed, under its own name, but it fails one of two ways: with no
        * driver at all Chrome gets no configuration from it, so it seems to
        * have no DFU interface; with another driver (STTube) open or claim
-       * answers "Access denied". Either way the box with the setup is shown. */
-      elements.driverHelp.hidden = true;
+       * answers "Access denied". Either way the driver dialog is opened. */
       let selected;
       try {
         const matches = findDfuAlternates(device);
@@ -1326,8 +1323,8 @@
         await device.selectAlternateInterface(selected.interfaceNumber, selected.alternateSetting);
       } catch (error) {
         if (IS_WINDOWS) {
-          elements.driverHelp.hidden = false;
-          throw new Error(`${error.message} The bootloader has no WinUSB driver on this computer: see the box above the buttons.`);
+          openDriverDialog();
+          throw new Error(`${error.message} The bootloader has no WinUSB driver on this computer: see Windows Driver in Notes.`);
         }
         throw error;
       }
@@ -1379,10 +1376,8 @@
       updateConnectButtonLabel();
       updateDeviceSummary();
       log(`Connected to ${device.manufacturerName || "USB"} ${device.productName || "device"}.`);
-      // A connect that works ends what a failed one said: the error under the
-      // progress bar and the driver box go.
+      // A connect that works ends what a failed one said under the progress bar.
       elements.progressLabel.textContent = "Connected.";
-      elements.driverHelp.hidden = true;
       if (interfaceInfo.memoryInfo) {
         log(`Memory map: ${interfaceInfo.memoryInfo.name}`);
       } else {
@@ -1635,6 +1630,17 @@
         });
       });
     }
+
+    elements.driverButton.addEventListener("click", openDriverDialog);
+    elements.driverClose.addEventListener("click", () => elements.driverDialog.close());
+    // A click on the backdrop, outside the dialog's box, closes it too.
+    elements.driverDialog.addEventListener("click", (event) => {
+      if (event.target === elements.driverDialog) elements.driverDialog.close();
+    });
+    // Desktop tools link dfuupdate.html#windows-driver.
+    const openDriverFromHash = () => { if (location.hash === "#windows-driver") openDriverDialog(); };
+    window.addEventListener("hashchange", openDriverFromHash);
+    openDriverFromHash();
 
     log("Ready. Load an ST DfuSe .dfu image, then connect a device in DFU mode.");
     updateConnectButtonLabel();
