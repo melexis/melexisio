@@ -1308,9 +1308,10 @@
        * driver at all Chrome gets no configuration from it, so it seems to
        * have no DFU interface; with another driver (STTube) open or claim
        * answers "Access denied". Either way the driver dialog is opened. */
+      let matches;
       let selected;
       try {
-        const matches = findDfuAlternates(device);
+        matches = findDfuAlternates(device);
         if (!matches.length) {
           throw new Error("The selected USB device does not expose a DFU interface.");
         }
