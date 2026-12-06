@@ -426,7 +426,6 @@
           <button id="flashButton" type="button" disabled>Flash Firmware</button>
           <button id="runAppButton" type="button" class="ghost" disabled>Run Application</button>
           <button id="disconnectButton" type="button" class="ghost" disabled>Disconnect</button>
-          <button id="installButton" type="button" class="ghost" hidden>Install Locally</button>
         </div>
         <div id="driverHelp" class="driver-help" hidden>
           <strong>Windows needs the WinUSB driver for the bootloader.</strong>
@@ -504,7 +503,6 @@
       runAppButton: document.getElementById("runAppButton"),
       disconnectButton: document.getElementById("disconnectButton"),
       flashButton: document.getElementById("flashButton"),
-      installButton: document.getElementById("installButton"),
       driverHelp: document.getElementById("driverHelp"),
     };
 
@@ -515,7 +513,6 @@
       interfaceInfo: null,
       alternates: [],
       hasConnectedOnce: false,
-      deferredInstallPrompt: null,
     };
 
     const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -556,10 +553,6 @@
         return;
       }
       elements.connectButton.textContent = appState.hasConnectedOnce ? "Reconnect Device" : "Connect Device";
-    }
-
-    function updateInstallButton() {
-      elements.installButton.hidden = !appState.deferredInstallPrompt;
     }
 
     function updateFirmwareSummary() {
@@ -1275,22 +1268,26 @@
         ],
       });
 
-      const matches = findDfuAlternates(device);
-      if (!matches.length) {
-        throw new Error("The selected USB device does not expose a DFU interface.");
-      }
-
-      const selected = matches[0];
       /* On Windows WebUSB opens only a device bound to WinUSB, and Windows does
-       * not bind the STM32 bootloader to it on its own: the device is listed,
-       * then open or claim fails with "Access denied". */
+       * not bind the STM32 bootloader to it on its own. The device is still
+       * listed, under its own name, but it fails one of two ways: with no
+       * driver at all Chrome gets no configuration from it, so it seems to
+       * have no DFU interface; with another driver (STTube) open or claim
+       * answers "Access denied". Either way the box with the setup is shown. */
       elements.driverHelp.hidden = true;
+      let selected;
       try {
+        const matches = findDfuAlternates(device);
+        if (!matches.length) {
+          throw new Error("The selected USB device does not expose a DFU interface.");
+        }
+        selected = matches[0];
         await device.open();
         if (device.configuration?.configurationValue !== selected.configurationValue) {
           await device.selectConfiguration(selected.configurationValue);
         }
         await device.claimInterface(selected.interfaceNumber);
+        await device.selectAlternateInterface(selected.interfaceNumber, selected.alternateSetting);
       } catch (error) {
         if (IS_WINDOWS) {
           elements.driverHelp.hidden = false;
@@ -1298,7 +1295,6 @@
         }
         throw error;
       }
-      await device.selectAlternateInterface(selected.interfaceNumber, selected.alternateSetting);
 
       let transferSize = Number.parseInt(elements.transferSize.value, 10);
       let functionalDescriptor = null;
@@ -1347,6 +1343,10 @@
       updateConnectButtonLabel();
       updateDeviceSummary();
       log(`Connected to ${device.manufacturerName || "USB"} ${device.productName || "device"}.`);
+      // A connect that works ends what a failed one said: the error under the
+      // progress bar and the driver box go.
+      elements.progressLabel.textContent = "Connected.";
+      elements.driverHelp.hidden = true;
       if (interfaceInfo.memoryInfo) {
         log(`Memory map: ${interfaceInfo.memoryInfo.name}`);
       } else {
@@ -1511,24 +1511,6 @@
       log("Firmware update completed.");
     }
 
-    async function installLocally() {
-      if (!appState.deferredInstallPrompt) {
-        log("Install prompt is not available yet. Use Chromium over https or localhost.");
-        return;
-      }
-
-      const installPrompt = appState.deferredInstallPrompt;
-      appState.deferredInstallPrompt = null;
-      updateInstallButton();
-      await installPrompt.prompt();
-      const result = await installPrompt.userChoice;
-      if (result.outcome === "accepted") {
-        log("Local install accepted.");
-      } else {
-        log("Local install dismissed.");
-      }
-    }
-
     const loadFirmware = (handler) => async () => {
       try {
         await handler();
@@ -1610,27 +1592,6 @@
       }
     });
 
-    elements.installButton.addEventListener("click", async () => {
-      try {
-        await installLocally();
-      } catch (error) {
-        log(error.message, "error");
-      }
-    });
-
-    window.addEventListener("beforeinstallprompt", (event) => {
-      event.preventDefault();
-      appState.deferredInstallPrompt = event;
-      updateInstallButton();
-      log("Install is available. Use 'Install Locally' to add the app.");
-    });
-
-    window.addEventListener("appinstalled", () => {
-      appState.deferredInstallPrompt = null;
-      updateInstallButton();
-      log("App installed locally.");
-    });
-
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
         navigator.serviceWorker.register("../service-worker.js").catch((error) => {
@@ -1641,7 +1602,6 @@
 
     log("Ready. Load an ST DfuSe .dfu image, then connect a device in DFU mode.");
     updateConnectButtonLabel();
-    updateInstallButton();
     setBusy(false);
   </script>
 </body>
