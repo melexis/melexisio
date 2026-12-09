@@ -105,6 +105,8 @@ export function initAnglesTab(ctx) {
     setText('ang-pad-note', dial ? '0° up, + anticlockwise (seen from above)' : 'hollow: beyond the rim');
     $('ang-pad-note').title = dial ? 'Angles from the zero, as seen from above the chip.' : 'A point beyond the rim is drawn hollow, on the rim, in its own direction.';
     $('ang-push-set').hidden = !m.push;
+    $('ang-push-gauge').hidden = !m.push;
+    showGauge({ legacy: null, sfi: null }, false);
     $('ang-pad').closest('section').setAttribute('aria-label', dial ? 'Magnet angle' : 'Stick position');
     padDirty = true;
     showState();
@@ -125,8 +127,11 @@ export function initAnglesTab(ctx) {
       if (!(v > 0)) { inp.value = String(push[side]); return; }
       push[side] = v;
       savePref('angPush', push);
+      joy.setPressRise(push.sfi);
     });
   }
+  // The Joystick view's Press uses the SFI threshold too.
+  joy.setPressRise(push.sfi);
 
   // --- Controls: the Joystick Calibration loop's own ---
   $('ang-start').addEventListener('click', () => joy.start());
@@ -178,6 +183,32 @@ export function initAnglesTab(ctx) {
     setText(`ang-${id}-state`, text);
   }
 
+  // The push gauge: per side, the rise above rest as a fraction of that
+  // side's threshold (null: no rest yet). Full height is 1.5 thresholds, the
+  // line sits at 1 (2/3 up, in dvk.css).
+  const GAUGE_FULL = 1.5;
+  let gaugeSaid = '';
+  function showGauge(frac, pushedAny) {
+    const gauge = $('ang-push-gauge');
+    for (const side of SIDES) {
+      const f = frac[side.id];
+      const h = Number.isFinite(f) ? Math.min(Math.max(f / GAUGE_FULL, 0), 1) : 0;
+      $(`ang-push-${side.id}-fill`).style.height = `${(h * 100).toFixed(1)}%`;
+    }
+    const pushed = String(Boolean(pushedAny));
+    if (gauge.dataset.pushed !== pushed) gauge.dataset.pushed = pushed;
+    setText('ang-push-label', pushedAny ? 'Pushed' : 'Push');
+    const pct = f => `${Math.max(0, Math.round(f * 100))} %`;
+    const said = SIDES.every(s => !Number.isFinite(frac[s.id]))
+      ? 'Push: press Zero Position with the magnet at rest first'
+      : `Push${pushedAny ? 'ed' : ''}: ${SIDES.map(s => `${s.name} ${Number.isFinite(frac[s.id]) ? pct(frac[s.id]) : '--'}`).join(', ')} of the threshold`;
+    if (said !== gaugeSaid) {
+      gaugeSaid = said;
+      gauge.setAttribute('aria-label', said);
+      gauge.title = `${said}. The line is the threshold (Push at, in the run bar).`;
+    }
+  }
+
   const NO_MAGNET = 'No magnet: the field is too weak for an angle.';
   const CLIPPED = 'Clipped: a channel is at full scale (±2047), so this angle is wrong. Raise the magnet or lower the gain.';
 
@@ -187,13 +218,22 @@ export function initAnglesTab(ctx) {
     const values = {};
     const z = zeros.get(key());
     const d = frame.field ? dialAngles(magnet.id, magnet.plane, frame.field) : null;
+    const gauge = { legacy: null, sfi: null };
+    let pushedAny = false;
     for (const side of SIDES) {
       const card = $(`ang-${side.id}-state`).closest('.angle-card');
       const clipped = frame[side.key].clipped;
       const r = v => (Number.isFinite(v) ? Math.round(v * 100) / 100 : NaN);
       const sd = d?.[side.id];
-      const pushed = magnet.info.push && sd ? isPushed(sd.push, z?.rest?.[side.id], push[side.id]) : null;
-      const pushText = pushed ? `Pushed: the field is ${(sd.push - z.rest[side.id]).toFixed(1)} ${side.magUnit} above rest.` : '';
+      // The push strength and its rest: the knob's from magnets.js and this
+      // view's Zero; the joystick's from every channel of the side (|B|,
+      // |∇B|: tilt only turns the field between them) and the shared Zero.
+      const strength = dial ? sd?.push : frame[side.key].mag;
+      const restOf = dial ? z?.rest?.[side.id] : frame.rest?.[side.key];
+      const pushed = magnet.info.push && (dial ? sd : true) ? isPushed(strength, restOf, push[side.id]) : null;
+      const pushText = pushed ? `Pushed: the field is ${(strength - restOf).toFixed(1)} ${side.magUnit} above rest.` : '';
+      if (pushed !== null) gauge[side.id] = (strength - restOf) / push[side.id];
+      if (pushed) pushedAny = true;
 
       if (dial) {
         const has = Boolean(sd?.has);
@@ -228,6 +268,7 @@ export function initAnglesTab(ctx) {
       if (trails[side.id].length > TRAIL) trails[side.id].shift();
     }
     plot.push(values);
+    if (magnet.info.push) showGauge(gauge, pushedAny);
     padDirty = true;
   });
 

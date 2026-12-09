@@ -26,15 +26,17 @@ are not from a real part.
 
 ## The top bar
 
-![The title, the status line, the Connection, Terminal and Help buttons, and the three tabs](resources/help/toolbar.png)
+![The title, the status line, the Connection and Help buttons, and the three tabs](resources/help/toolbar.png)
 
 - Under the title, the status line shows the connection (for example "Bus ready (SPI, cable
   (:SPI), 115200 baud)"). While something runs, a badge beside it names it: **Measurement**,
   **Calibration** (the Magnet tab's Joystick and Angle loop), **NVRAM read** or **I²C scan**.
 - **Connect USB** opens the connection window; once connected the button reads **Connection**
-  and opens the same window. **Terminal** opens the serial terminal at the
-  bottom. **Help** opens this help beside the page; the page keeps working while it is open.
-  **Open in new window** in the help moves it into its own window.
+  and opens the same window. **Help** opens this help beside the page; the page keeps working
+  while it is open.
+- The help's own bar holds two buttons: **Terminal** opens the serial terminal at the bottom
+  of the page, and **Open in new window** moves the help into its own window. **Ctrl+`** opens
+  the terminal without the help.
 - The tabs: **Measurement**, **NVRAM** and **Magnet**.
 - **Hide menus** hides the title row and the Triaxis link, to give the data more room. The
   button then reads **Show menus**. The terminal still opens with **Ctrl+`**.
@@ -51,34 +53,53 @@ The window is titled **Hardware Connection** until the board is connected.
     It feeds the Magnet tab's Joystick and Angle views and nothing else: no chip commands, no
     NVRAM, no Position view.
 - **Serial Baud Rate**: leave it at **115200** unless told otherwise.
-- **Bus**: it must match how the DVK is wired, and the MS_A0_A1 pin of the part decides what
-  it speaks: below ⅛ VDD SPI, above that I²C.
+- **Bus**: it must match how the DVK is wired and which bus the part speaks. On auto (the
+  factory setting of NV_COMM_SEL), the MS_A0_A1 pin decides when the part starts: below ⅛ VDD
+  SPI, above that I²C. To make the part speak one bus whatever the pin, see **Changing the bus
+  (NV_COMM_SEL)** under the NVRAM tab.
 
 | Bus | What the page sends to set it up | Supply |
 |---|---|---|
 | SPI · cable connection (:SPI) | `:SPI:Init 0`, `:CON:CS1:GPIO:INIT:OUT 0`, `:SPI:BUFfer 1,1,1,1,0`, `:VDD:3V3` | switched on by the page |
-| SPI · header connection (:SPI2) | `:SPI2:Init 0`, `:SPI2:SET:CS0 0`, `:SPI2:CPOL 1`, `:SPI2:CPHA 1`, `:A3:GPIO:INIT:OUT 0` | header 3.3 V, always on |
+| SPI · header connection (DMB, :SPI2) | `:SPI2:Init 3`, `:RX:GPIO:INIT:OUT 1`, `:SPI2:SET:CS0 0`, `:SPI2:CPOL 1`, `:SPI2:CPHA 1`, `:SPI2:PRESCaler 64`, then the power cycle below with A0 low | relay S1 on the DMB, switched by A1 |
 | I²C · cable connection (:I2C) | `:I2C:INIT`, `:I2C:FREQuency <speed>`, `:VDD:3V3` | switched on by the page |
-| I²C · header connection (SCL/SDA, A3 high) | `:A3:GPIO:INIT:OUT 1`, `:I2C:INIT`, `:I2C:FREQuency <speed>` | header 3.3 V, always on |
+| I²C · header connection (DMB) | `:I2C:INIT`, `:I2C:FREQuency <speed>`, then the power cycle below with A0 released, then `:A0:GPIO:INIT:OUT 1` | relay S1 on the DMB, switched by A1 |
 
 Before these, the page always sends `*IDN?` and shows the answer as **Board**.
 
-- **SPI header wiring**: the header's **MO**, **MI** and **SCK** to the part's MOSI, MISO and
-  SCLK, the **RX** pin (chip select CS0) to CS_B, and **A3** to MS_A0_A1. A3 is driven low,
-  which puts the part in SPI. SPI mode 3 (CPOL 1, CPHA 1), as the datasheet asks.
-- **I²C header wiring**: the header's **SCL** and **SDA** to the part, and **A3** to MS_A0_A1.
-  A3 is driven high, which puts the part in I²C at address **0x13**. The header's 3.3 V is
-  always on, so the page does not restart the part: if it was running as SPI, unplug and replug
-  the board's USB.
-- The two header connections have not been tried on a part yet.
+- **The header connections are for the EVB90396 on the DMB_Melexis.IO rev1.0** daughter
+  board, plugged onto the Melexis IO's headers. No wires are needed. The DMB routes:
+  - SPI2 (**MO**, **MI**, **SCK**) to the part, with **RX** as chip select CS_B;
+  - the board's I²C (**SDA**, **SCL**) to the part;
+  - **A0** to MS_A0_A1: low for SPI, high for I²C at address **0x13**;
+  - **A1** (3V3_EN) to photo relay S1, which gives the EVB its 3.3 V. It is **active low**: the
+    part has 3.3 V only while A1 is low;
+  - **A2** (5V_EN) to relay S2, the EVB's 5 V. The page never drives A2, so 5 V stays off.
+- **The part picks its bus when it powers up**, so connecting power-cycles it: A1 high and A0
+  low for 0.3 s, then A0 set for the bus, then A1 low. A0 is held low while the supply is off,
+  because a high MS pin would keep the part powered through that pin.
+- **Supply** on the Connection tab switches relay S1 (A1) on these connections, not the
+  board's VDD. **Off**, then **3.3 V on**, power-cycles the part.
+- **The header connections need Melexis IO firmware v1.4.0 or newer.** With older firmware,
+  every SPI2 reply reads 0x00, and the page refuses to connect. Update it on the
+  **DFU update** page in Tools.
+- **Never send `:SPI2:Init 0` in the terminal on the DMB.** SPI2's default chip select CS0 is
+  A2, and that would switch the EVB's 5 V relay on.
+- **No valid answer, MISO all 0x00 or 0xFF**: measure the EVB's **+3.3V** pin. 0 V means relay
+  S1 is off. With 3.3 V there, check the firmware version and that NV_COMM_SEL is not forced to
+  I²C.
+- The header connections follow the Melexis test driver that passed on this stack in
+  December 2026. The page's own version was first tried on a part in December 2026.
 - **I²C with the SPI cable plugged in too does not work on the DVK.** The SPI cable's SCLK and
   MOSI are the same pins of the part as SCL and SDA, and the SPI cable holds SCL low. Nothing the
   Melexis IO can be told releases it. Unplug the SPI cable for I²C, also before the board is
-  reset.
+  reset. A bus change that needs both cables is done one cable at a time: see **Changing the
+  bus (NV_COMM_SEL)** under the NVRAM tab.
 - For I²C also give:
   - **I²C address (7-bit)**: 0x08 to 0x77. The MS_A0_A1 pin sets the two low bits, so an
-    MLX90396 is at 0x10 to 0x13; **pin tied to VDD gives 0x13**. Not sure? Connect anyway and
-    use the scan.
+    MLX90396 is at 0x10 to 0x13; **pin tied to VDD gives 0x13**. A part set to I²C only
+    (NV_COMM_SEL = `10`) answers at the register's address instead, **0x12** on a factory part.
+    Not sure? Connect anyway and use the scan.
   - **I²C speed**: 100 kHz, 400 kHz (default) or 1 MHz.
 - The window remembers these settings in this browser.
 - **Open Serial Port** asks the browser for the port. If the browser has no Web Serial, the
@@ -102,8 +123,9 @@ are at the bottom; **✕**, Esc and a click beside the window close it too.
     that fails, it tries again with the CRC switched, and if that works it switches the page's
     CRC setting to match. It then reads NV_COMM_CRC, NV_COMM_SEL, NV_COMM_I2C_ADDR and the
     warning (0x42) and error (0x41) registers. **RST** after power-up is normal.
-  - NV_COMM_I2C_ADDR shows the register's value. The factory value 0x12 is not the bus
-    address: the pin sets the low bits (see Connecting).
+  - NV_COMM_I2C_ADDR shows the register's value, 0x12 from the factory. On auto it is not the
+    bus address, because the pin sets the low bits (see Connecting). With NV_COMM_SEL = I²C only,
+    it is the bus address.
   - **CRC-8 on commands and replies (NV_COMM_CRC)**: the page must match the part's
     NV_COMM_CRC. On by default and remembered.
   - **Read flags** reads 0x42 and 0x41, which clears them on the part. The result also lands
@@ -125,8 +147,8 @@ are at the bottom; **✕**, Esc and a click beside the window close it too.
 - **SPI bus** (SPI only): mode 3, MSB first, one chip-select window per command. The clock runs
   at the board's default.
 - **Supply**: **Read** reads the board's VDD, **3.3 V on** and **Off** switch the rail. 5 V is
-  not offered: the part's absolute maximum is 4.0 V. On the header connections the part runs
-  from the header's own 3.3 V.
+  not offered: the part's absolute maximum is 4.0 V. On the header connections **3.3 V on** and
+  **Off** switch relay S1 on the DMB (A1) instead.
 
 Unplugging the board closes the connection by itself.
 
@@ -232,9 +254,9 @@ Measurement tab itself does not compute angles.
 |---|---|---|
 | 0 · Joystick with push | α, β (below) | α, β (below), Normal or Enhanced |
 | 1 · 2-pole magnet knob with push | θ = atan2(By, Bx) | θ = atan2(Z13, Z02) |
-| 2 · Linear slider, turns in XZ | θ = atan2(Bz, Bx) | θ = atan2(Z02, X02) |
-| 2 · Linear slider, turns in YZ | θ = atan2(Bz, By) | θ = atan2(Z13, Y13) |
-| 3 · Off-axis magnet holder | as the slider | as the slider |
+| 2 · Linear slider (slides along Y, turns in YZ) | θ = atan2(Bz, By) | θ = atan2(Z13, Y13) |
+| 3 · Off-axis magnet holder, turns in XZ | θ = atan2(Bz, Bx) | θ = atan2(Z02, X02) |
+| 3 · Off-axis magnet holder, turns in YZ | θ = atan2(Bz, By) | θ = atan2(Z13, Y13) |
 
 - **Joystick**: α = atan2(√(Bz² + (k1·(By − o11·Bz))²), Bx − o12·Bz), and β likewise with k2,
   o21 and o22. With the defaults (k = 1, o = 0) that is α = atan2(√(Bz² + By²), Bx).
@@ -292,7 +314,7 @@ register commands while it measures.
   - The page asks first before writing:
     - a communication field (NV_COMM_CRC, NV_COMM_SEL, NV_COMM_I2C_ADDR, NV_PHY_MISO_CONFIG),
       every time, because the page may then lose the part until a reset;
-    - the factory trim 0x01 to 0x1D, once per visit;
+    - the factory trim 0x01 to 0x1D, once per visit.
 - **NVRAM CRC-16** at 0x38: the summary line compares it with the page's own calculation. The
   datasheet does not give the bit order, so a mismatch may only mean the page's calculation is
   wrong. With NV_NVRAM_CRC_DIS = 0xD (register 0x27) the part does not check it, and the line
@@ -331,24 +353,119 @@ register commands while it measures.
 - To keep a configuration: set it up, **Read all**, **Export** → **CSV**. To apply it to
   another board: **Import CSV…**, check the list, then **Store (HS)** if it should stay.
 
+### Changing the bus (NV_COMM_SEL)
+
+NV_COMM_SEL (register 0x23, bits 13:12) decides which bus the part speaks. Changing it
+permanently is a two-bus job. The new value is written on the bus the part speaks now, but the
+**Store (HS)** has to go out on the bus it speaks afterwards. On the DVK that means swapping
+cables in between, without the part ever losing power.
+
+| NV_COMM_SEL | The part speaks | I²C address |
+|---|---|---|
+| `00` or `11`: auto (factory) | what the MS_A0_A1 pin selects when the part starts: SPI with the SPI cable plugged in, I²C without it | from the pin: **0x13** on the DVK |
+| `01`: SPI only | SPI, whatever the pin | – |
+| `10`: I²C only | I²C, whatever the pin | from NV_COMM_I2C_ADDR (register 0x1E): **0x12** factory |
+
+**What the part does.** Seen on a DVK in December 2026:
+- **A write to NV_COMM_SEL takes effect at once.** The write itself is still answered on the
+  old bus. Every command after it must use the new bus, so the page's read-back after the write
+  fails. That is expected.
+- **Auto only chooses at start-up.** Switched to auto while running, the part did not answer on
+  I²C, even with the SPI cable out. It answered on SPI once the SPI cable was back in.
+- **Forced I²C answers at 0x12**, not 0x13: in that mode the address comes from the register,
+  not from the pin.
+- **An unstored change survives:**
+  - plugging or unplugging a cable, as long as the other cable still powers the part;
+  - **Disconnect** and **Connect** in the page.
+- **An unstored change is lost** (harmlessly: the registers reload from NVRAM and the part
+  comes back as stored) with:
+  - **Reset chip**;
+  - **Recall (HR)**;
+  - unplugging the board's USB;
+  - **Off** in the Supply card, when only the SPI cable powers the part.
+- **I²C does not work while the SPI cable is plugged in**, so every I²C step below is done
+  with the SPI cable out. The I²C cable powers the part all the time: plug it in *before* you
+  unplug the SPI cable.
+
+**How to switch buses in the page.** The **Bus** choice is only in the connection form, which
+shows while the page is disconnected:
+1. Open **Connection**, press **Disconnect**.
+2. Choose the **Bus**, and for I²C the **address**.
+3. Press **Open Serial Port**.
+
+Not sure of the I²C address? Connect anyway, then use **Scan 0x10–0x13** on the **I²C bus** card
+and **Use** on the address that answers.
+
+**How to write NV_COMM_SEL.**
+- **On the NVRAM tab:**
+  1. Press **Read all**.
+  2. In register **0x23**, type the new **Value** of NV_COMM_SEL (`0b10`, `0b01` or `0`) and
+     press Enter.
+  3. Confirm the warning. Only that field changes; the rest of 0x23 is kept.
+- **In the terminal:**
+  1. Run `RR 0x23`.
+  2. Unlock (the builder's **Keys: Unlock**).
+  3. Send `WR 0x23 <word>` with bits 13:12 changed. Where 0x23 reads `0x4FFF`, the word is
+     `0x6FFF` for I²C only, `0x5FFF` for SPI only and `0x4FFF` for auto.
+
+Do not use **Pin NV_COMM_SEL to this bus** for this. It pins the bus you are connected on, which
+is the opposite of what is wanted here.
+
+#### Auto → I²C only
+
+1. Plug in both cables and connect over **SPI · cable connection**.
+2. Set NV_COMM_SEL to `0b10` (word `0x6FFF`). The read-back fails: the part already speaks
+   I²C.
+3. **Unplug the SPI cable.** Leave the USB and the I²C cable in.
+4. **Disconnect**, then connect over **I²C · cable connection** at **0x12** (or scan).
+5. NVRAM tab: **Read all**. Register 0x23 must show NV_COMM_SEL = 2.
+6. **Store (HS)**. From now on the part starts in I²C at 0x12, and SPI no longer reaches it.
+
+#### I²C only → auto
+
+1. Connect over **I²C · cable connection** at **0x12**, with only the I²C cable.
+2. Set NV_COMM_SEL to `0` (word `0x4FFF`). The part stops answering on I²C.
+3. **Plug in the SPI cable.** Leave the USB and the I²C cable in.
+4. **Disconnect**, then connect over **SPI · cable connection**.
+5. NVRAM tab: **Read all**. Register 0x23 must show NV_COMM_SEL = 0.
+6. **Store (HS)**. From now on the cables decide again: the SPI cable plugged in gives SPI,
+   without it the part starts in I²C at 0x13.
+
+#### I²C only → SPI only (not tried on a part yet)
+
+The same pattern: set `0b01` (word `0x5FFF`) over I²C at 0x12, plug in the SPI cable, connect
+over SPI, check 0x23, **Store (HS)**.
+
+**If something goes wrong:**
+- **The part answers on neither bus:** unplug and replug the board's USB. The part restarts
+  with what is stored, so you can start again.
+- **Leftover errors:** after a switch, the errors register (0x41) can show CE_CRC, CE_INVALID
+  and BUS_ERROR. Those come from the commands the part received on the old bus. **Read flags**
+  clears them.
+- **Only one NVRAM change at a time:** **Store (HS)** stores *all* registers. Do the bus change
+  on its own, after a fresh start or a **Read all** that shows no other unsaved change (no
+  yellow bars).
+
 ## Magnet tab
 
-The tab's bar picks the magnet on the DVK (**Magnet**, and **Turns in** for the slider and the
-off-axis holder). The magnet decides which views are offered:
+The tab's bar picks the magnet on the DVK (**Magnet**, and **Turns in** for the off-axis
+holder). The magnet decides which views are offered:
 
 | Magnet | Views |
 |---|---|
 | 0 · Joystick with push | **Joystick**, **Angle** |
 | 1 · 2-pole magnet knob with push | **Angle** |
-| 2 · Linear slider | **Position**, **Angle** |
+| 2 · Linear slider | **Position** |
 | 3 · Off-axis magnet holder | **Angle** |
 
-- **Angle** works with every magnet. **Joystick** needs the joystick and **Position** the
-  slider; the bar says so when the picked magnet has no such view.
+- **Angle** works with every magnet except the slider, which only needs its position.
+  **Joystick** needs the joystick and **Position** the slider; the bar says so when the picked
+  magnet has no such view.
 - Picking a magnet opens the view last used with it, or its first view. The magnet, the plane
   and the view are remembered in this browser.
-- **Turns in**: XZ when the magnet moves along the chip's X, YZ along Y. It must match how the
-  magnet is mounted, and the page cannot see that: pick it right.
+- **Turns in** (off-axis holder only): XZ when the magnet sits along the chip's X, YZ along Y. It
+  must match how the magnet is mounted, and the page cannot see that: pick it right. The
+  slider always slides along Y, so its field always turns in YZ.
 - The page cannot see which magnet is on the DVK either. With the wrong pick the angles are
   wrong.
 - **Two measuring loops.** The Joystick and Angle views share one loop, so it keeps running
@@ -371,8 +488,10 @@ off-axis holder). The magnet decides which views are offered:
 - **Calibration Tuning** opens **Calibration Config**: **Pixel pitch (mm)**, the **Differential
   angle formula** (Normal or Enhanced) and k1, k2, o11 to o22, remembered in this browser.
   **Reset Defaults** puts them back (k = 1, o = 0, Enhanced, 1 mm).
-- The table under the radars shows the signals in counts and display units, and **Press**:
-  **PUSHED** when √(Z02² + Z13²) reaches 10 mT/mm.
+- The table under the radars shows the signals in counts and display units, and **Press**.
+  Press shows how far |∇B| (all four gradients) has risen above its value at **Zero Position**.
+  It reads **PUSHED** past the SFI **Push at** value of the Angle view (5 mT/mm to start), and
+  **Zero first** before any zero.
 - All values are smoothed a little from frame to frame (35 % per frame toward the new value).
 - **Display scale.** Here and in the Angle view, mT/mm is counts / (20 × pixel pitch): 20 counts
   per mT/mm at the default 1 mm. The Measurement tab uses the datasheet's 120, so the same
@@ -404,7 +523,7 @@ view drive it. Each card's heading shows the formula in use.
 
 ![The Angle view with the 2-pole knob (simulation)](resources/help/magnet-angle-knob.jpg)
 
-**Knob, slider, off-axis holder** (magnets 1 to 3): one angle per side.
+**Knob, off-axis holder** (magnets 1 and 3): one angle per side.
 
 - The big number is the angle from the zero, wrapped to ±180°. Below it: the raw θ, the zero
   and the field strength the angle uses.
@@ -415,14 +534,25 @@ view drive it. Each card's heading shows the formula in use.
 **For every magnet:**
 
 - **Zero Position** takes the angles now as the zero, per magnet (and plane), until you reload
-  the page. Before any zero the knob, slider and off-axis angles are raw. For the joystick it is
+  the page. Before any zero the knob and off-axis angles are raw. For the joystick it is
   the same zero as the Joystick view's.
 - **Push** (joystick and knob): **Zero Position** here, with the magnet at rest, also records the
   field strength at rest. The card then says **Pushed** when the strength rises by the **Push
-  at** amount: |B| (all three axes) on the Legacy side, √(Z02² + Z13²) on the SFI side. The
-  knob's dial also fills its centre. The Joystick view's Zero Position does not record the rest,
-  so for push detection zero here. The starting values (+6 mT, +5 mT/mm) are guesses: check
-  them on the bench. They are remembered in this browser.
+  at** amount. The Legacy side uses |B| (all three axes).
+  - **Joystick, SFI side:** |∇B| of all four gradients (X02, Z02, Y13, Z13). Tilting the stick
+    only shifts the field between these channels, while a push raises all of them. Z02 and Z13
+    alone also change with tilt, so a tilted stick would read as pushed. The joystick's Zero
+    Position is the same in both views, so either one records the rest.
+  - **Knob, SFI side:** √(Z02² + Z13²), which stays the same as the knob turns. Its dial also
+    fills its centre. For the knob, zero here.
+
+  The starting values (+6 mT, +5 mT/mm) are guesses: check them on the bench. They are
+  remembered in this browser.
+- **Push gauge** (joystick and knob): the small bar beside the pad. It has one column per side,
+  Legacy (blue, left) and SFI (orange, right). Each column fills by how far its strength has
+  risen above rest. The white line is the **Push at** threshold, two-thirds up, and a full
+  column is 1.5 times the threshold. Past the line the bar gets a white outline and reads
+  **Pushed**. It stays empty until **Zero Position** has recorded the rest.
 - **No magnet**: the field is too weak for an angle. **Clipped**: a channel used is at full
   scale (±2047), so that angle is wrong; raise the magnet or lower the gain.
 - Plot controls as on the Measurement tab: **Keep** (100 to 1000 frames), **Pause**, **Clear**,
@@ -438,7 +568,7 @@ Where the magnet is along the DVK's slider, in mm or in % of the travel.
 alone cannot tell where the magnet is. The field angle atan2(X, Z) keeps rising: 0° with the
 magnet on top, 90° where Z crosses zero, and more beyond. It is a ratio, so the magnet's strength
 and the temperature cancel out. The view uses one pixel's angle (or the average of the selected
-pixels, with **Pixel**), atan2(X, Z) for XZ and atan2(Y, Z) for YZ.
+pixels, with **Pixel**): atan2(Y, Z), since the slide runs along Y.
 
 **Running.**
 
@@ -472,16 +602,24 @@ large magnet close to the chip follows the formula less well than the table. The
 
 **Reading it.**
 
-- **Big number**: the position from end A. Before calibration it is the field angle. Below it:
-  α, β, |B|, and the dipole and table values.
-- **The slide**: end A to end B to scale, the magnet with a short trail, the table estimate as a
-  hollow diamond, and the chip with an arrow that turns with the measured field direction.
-- **Beyond end A/B**: more than 2 % past a stop. The value is extrapolated and the magnet is drawn
-  hollow at the stop.
+- **Big number**: the position from end A. Before calibration it is the field angle. Below it is
+  the field angle β (Y-Z) and |B|. With extra
+  points, the dipole and table values are shown too.
+- **The slide**: end A to end B to scale, with the travel's ticks in mm (or %).
+  - The **A** and **B** stops light up as you record them.
+  - The **magnet** rides on the rail with its position written above it. It glides between
+    samples rather than jumping.
+  - A thin line with a caret runs from the magnet's **centre** down to the ruler. That centre
+    is the point whose position is shown, so you can read it against the ticks.
+  - The **chip** sits under the rail where the fit puts it.
+  - The **table** estimate is a hollow diamond (only with extra points).
+- **Beyond end A/B**: more than 2 % past a stop. The value is extrapolated, the magnet is drawn
+  hollow at the stop, and its label says "beyond".
 - **Clipped**: a channel is at full scale (±2047), so the angle is wrong. Raise the magnet or
   lower GAINSEL_1PX.
 - **Position over time**: one line per estimate (field angle before calibration). **Whole
-  travel** fixes the scale to A–B.
+  travel** (on by default) fixes the scale to A–B. With it off, the scale follows the data but
+  never zooms in closer than a tenth of the travel.
 
 The calibration is remembered in this browser. Turning the magnet over changes the polarity:
 **Set zero here** with the magnet over the chip, then record the ends again. A travel that takes
@@ -491,7 +629,9 @@ the field angle past ±180° is not supported.
 
 ![The terminal with the WR command builder open (simulation)](resources/help/terminal.png)
 
-**Terminal** (or **Ctrl+`**) opens a drawer at the bottom. **✕**, or Esc in the input, closes it.
+**Help → Terminal**, or **Ctrl+`** anywhere in the page, opens a drawer at the bottom. **✕**, or
+Esc in the input, closes it. The help can be closed again; the terminal stays open. The help in
+its own window has no **Terminal** button: use **Ctrl+`** in the page.
 
 - Type an SCPI command and press Enter (or **Send**). The reply and the board's prompt (`(OK)>`
   or an error) appear in the log. Up/Down recalls earlier commands, also from earlier visits.

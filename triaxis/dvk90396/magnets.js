@@ -19,12 +19,13 @@
 
 // `views`: the Magnet tab's views that make sense for this magnet, the best
 // first (it opens when the magnet is picked). The joystick's radars and
-// constants are its own; Position turns a slide into mm, so only the slider.
-// Angles works with every magnet.
+// constants are its own; Position turns a slide into mm, so only the slider,
+// which has no Angle view (its position is what matters). `fixedPlane`: the
+// slider on the DVK runs along Y, so its field always turns in Y-Z.
 export const MAGNETS = Object.freeze([
   { id: 'joystick', n: 0, name: 'Joystick with push', kind: 'stick', push: true, plane: false, views: ['joystick', 'angles'] },
   { id: 'knob', n: 1, name: '2-pole magnet knob with push', kind: 'dial', push: true, plane: false, views: ['angles'] },
-  { id: 'slider', n: 2, name: 'Linear slider', kind: 'dial', push: false, plane: true, views: ['position', 'angles'] },
+  { id: 'slider', n: 2, name: 'Linear slider', kind: 'dial', push: false, plane: false, fixedPlane: 'yz', views: ['position'] },
   { id: 'offaxis', n: 3, name: 'Off-axis magnet holder', kind: 'dial', push: false, plane: true, views: ['angles'] },
 ]);
 
@@ -43,6 +44,11 @@ export function magnetById(id) {
 
 // The view to show for a magnet: the one asked for if this magnet offers it,
 // otherwise the magnet's best one.
+// The plane a magnet's field turns in: its own fixed one, or the one picked.
+export function planeFor(id, picked) {
+  return magnetById(id).fixedPlane || picked;
+}
+
 export function viewFor(id, wanted) {
   const { views } = magnetById(id);
   return views.includes(wanted) ? wanted : views[0];

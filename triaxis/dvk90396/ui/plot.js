@@ -60,7 +60,8 @@ export function initPlot(options = {}) {
 
   const prefs = loadPref(opt.prefKey, {});
   if (LENGTHS.includes(prefs.length)) lengthSel.value = String(prefs.length);
-  fixedChk.checked = Boolean(prefs.fixed);
+  // Never toggled in this browser: the page's own default.
+  fixedChk.checked = typeof prefs.fixed === 'boolean' ? prefs.fixed : Boolean(opt.fixedDefault);
   const savePrefs = () => savePref(opt.prefKey, { length: Number(lengthSel.value), fixed: fixedChk.checked });
 
   let keys = [];                 // channel keys, in selection order
@@ -176,7 +177,8 @@ export function initPlot(options = {}) {
       for (const v of data.get(k)) if (Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; }
     }
     if (!Number.isFinite(lo)) return [-100, 100];
-    if (hi - lo < opt.minSpan) { const mid = (hi + lo) / 2; lo = mid - opt.minSpan / 2; hi = mid + opt.minSpan / 2; }
+    const minSpan = typeof opt.minSpan === 'function' ? opt.minSpan() : opt.minSpan;
+    if (hi - lo < minSpan) { const mid = (hi + lo) / 2; lo = mid - minSpan / 2; hi = mid + minSpan / 2; }
     const pad = (hi - lo) * 0.08;
     return [lo - pad, hi + pad];
   }

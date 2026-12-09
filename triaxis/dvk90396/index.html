@@ -35,8 +35,6 @@
       </div>
       <div class="header-actions">
         <button id="btn-connect" class="ds-button ds-button--primary ds-button--md">Connect USB</button>
-        <button id="btn-terminal" class="ds-button ds-button--secondary ds-button--md" aria-controls="terminal" aria-expanded="false"
-                title="Serial terminal: send commands to the board (Ctrl+`)">Terminal</button>
         <button id="btn-open-help" class="ds-button ds-button--secondary ds-button--md" aria-controls="help-panel" aria-expanded="false">Help</button>
       </div>
     </div>
@@ -46,7 +44,7 @@
       <button class="view-tab-btn ds-tabs__tab" data-tab="tab-nvram" role="tab">NVRAM</button>
       <button class="view-tab-btn ds-tabs__tab" data-tab="tab-magnet" role="tab" title="Pick the magnet on the DVK; it decides the views: Joystick, Position, Angle">Magnet</button>
       <button id="btn-toggle-menus" class="menus-toggle ds-button ds-button--ghost ds-button--sm" aria-pressed="false"
-              title="Hide the title and the Connect, Terminal and Help buttons to give the data more room (Ctrl+` still opens the terminal)">Hide menus</button>
+              title="Hide the title and the Connect and Help buttons to give the data more room (Ctrl+` still opens the terminal)">Hide menus</button>
     </div>
 
     <!-- ============ MEASUREMENT (REQT-5) ============ -->
@@ -339,13 +337,6 @@
               <option value="avg">Average of the selected pixels</option>
             </select>
           </label>
-          <!-- The slide direction is the Magnet bar's "Turns in" (ui/position.js keeps them in step). -->
-          <label class="angle-scale" hidden><span>Slides along</span>
-            <select id="pos-axis" class="ds-field__input">
-              <option value="x">X (X-Z angle)</option>
-              <option value="y">Y (Y-Z angle)</option>
-            </select>
-          </label>
         </div>
         <span class="status-text" title="Runs the Measurement tab's command and interval with these channels"><span id="pos-run-state">Not connected</span> &middot; <span id="pos-run-channels">--</span> <span id="pos-run-note"></span></span>
       </div>
@@ -401,16 +392,16 @@
         <section class="info-card pos-num-card" aria-labelledby="pos-big-label">
           <h3 id="pos-big-label">Field angle</h3>
           <div class="pos-big"><b id="pos-big">--</b></div>
-          <p class="angle-sub"><span>&alpha; <b id="pos-ax">--</b></span><span>&beta; <b id="pos-ay">--</b></span><span>|B| <b id="pos-mag">--</b></span></p>
-          <p class="angle-sub"><span>dipole <b id="pos-dipole-mm">--</b></span><span>table <b id="pos-table-mm">--</b></span></p>
+          <p class="angle-sub"><span id="pos-ax-wrap" title="Field angle in the X-Z plane">&alpha; (X-Z) <b id="pos-ax">--</b></span><span id="pos-ay-wrap" title="Field angle in the Y-Z plane">&beta; (Y-Z) <b id="pos-ay">--</b></span><span>|B| <b id="pos-mag">--</b></span></p>
+          <p class="angle-sub" id="pos-models" hidden><span>dipole <b id="pos-dipole-mm">--</b></span><span>table <b id="pos-table-mm">--</b></span></p>
           <p id="pos-hint" class="angle-state" role="status"></p>
         </section>
         <section class="info-card pos-track-card" aria-label="The slide">
           <canvas id="pos-track" class="pos-track" role="img" aria-label="The slide: not calibrated"></canvas>
           <div class="angle-pad__legend">
-            <span><i class="pos-mark pos-mark--magnet" aria-hidden="true"></i>magnet</span>
+            <span><i class="pos-mark pos-mark--magnet" aria-hidden="true"></i>magnet (line: its centre, the measured point)</span>
             <span><i class="pos-mark pos-mark--table" aria-hidden="true"></i>table (with extra points)</span>
-            <span><i class="pos-mark pos-mark--chip" aria-hidden="true"></i>chip, arrow = field direction</span>
+            <span><i class="pos-mark pos-mark--chip" aria-hidden="true"></i>chip (where the fit puts it)</span>
             <span class="field-note">hollow: beyond an end</span>
           </div>
         </section>
@@ -562,7 +553,19 @@
         </section>
 
         <section class="info-card angle-pad-card" aria-label="Magnet position">
-          <canvas id="ang-pad" class="angle-pad" role="img" aria-label="Stick position: not running"></canvas>
+          <div class="angle-pad-body">
+            <canvas id="ang-pad" class="angle-pad" role="img" aria-label="Stick position: not running"></canvas>
+            <!-- The push: how far the field has risen above its value at Zero,
+                 per side, against that side's push threshold (the line). -->
+            <div class="push-gauge" id="ang-push-gauge" role="img" aria-label="Push: press Zero Position with the magnet at rest first" hidden>
+              <div class="push-gauge__bar">
+                <span class="push-gauge__col"><i class="push-gauge__fill push-gauge__fill--legacy" id="ang-push-legacy-fill"></i></span>
+                <span class="push-gauge__col"><i class="push-gauge__fill push-gauge__fill--sfi" id="ang-push-sfi-fill"></i></span>
+                <span class="push-gauge__line" aria-hidden="true"></span>
+              </div>
+              <span class="push-gauge__label" id="ang-push-label">Push</span>
+            </div>
+          </div>
           <div class="angle-pad__legend">
             <span><i class="angle-mark angle-mark--legacy" aria-hidden="true"></i>Legacy</span>
             <span><i class="angle-mark angle-mark--sfi" aria-hidden="true"></i>SFI</span>
@@ -686,6 +689,8 @@
     <aside id="help-panel" class="help-panel hidden" aria-labelledby="help-panel-title">
       <div class="help-panel__header">
         <h3 class="help-panel__title" id="help-panel-title">Help</h3>
+        <button id="btn-terminal" class="ds-button ds-button--secondary ds-button--sm" aria-controls="terminal" aria-expanded="false"
+                title="Serial terminal: send commands to the board (Ctrl+`)">Terminal</button>
         <button id="btn-popout-help" class="ds-button ds-button--ghost ds-button--sm online-only"
                 title="Open the help in its own window, e.g. on a second screen">Open in new window</button>
         <button id="btn-close-help" class="ds-modal__close" aria-label="Close help">&#10005;</button>
@@ -828,9 +833,9 @@
               <label class="ds-field__label" for="sel-bus">Bus</label>
               <select id="sel-bus" class="ds-field__input">
                 <option value="spi" selected>SPI &middot; cable connection (:SPI)</option>
-                <option value="spi2">SPI &middot; header connection (:SPI2)</option>
+                <option value="spi2">SPI &middot; header connection (DMB, :SPI2)</option>
                 <option value="i2c">I&sup2;C &middot; cable connection (:I2C)</option>
-                <option value="i2ch">I&sup2;C &middot; header connection (SCL/SDA, A3 high)</option>
+                <option value="i2ch">I&sup2;C &middot; header connection (DMB)</option>
               </select>
               <small class="field-hint">Must match the MS_A0_A1 strap: below &#8539; VDD is SPI, the four bands above it are I&sup2;C.</small>
             </div>

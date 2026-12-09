@@ -8,6 +8,33 @@
 
 import { isRestartError } from './mlx90396.js';
 
+// DMB_Melexis.IO rev1.0, the daughter board that carries the EVB90396 on the
+// board's headers (from the CesTest driver evb90396_py_api.py):
+// - 3V3_EN on A1 and 5V_EN on A2 drive the LEDs of photo relays S1 / S2,
+//   anode on 3.3 V through 560 Ω: a supply is on only while its pin is LOW.
+// - MS_A0_A1 on A0: low = SPI, released or high = I²C at 0x13.
+// - The part reads MS at power-up, so every bring-up power-cycles it. A0 is
+//   driven low while the supply is off: left high it powers the part through
+//   its MS pin, which then keeps its state and its old bus.
+// Init steps are SCPI strings, { wait: ms }, or { cmd, optional: true } for
+// one whose failure does not matter.
+const DMB_OFF_MS = 300;   // 0.3 s worked on the DMB; shorter not tried
+const DMB_UP_MS = 50;     // the part answered 16-20 ms after 3V3_EN went low
+// A2 left floating keeps S2 dark (no 5 V) whichever way it was driven before.
+const DMB_RELEASE_5V = [{ cmd: ':A2:GPIO:DEINIT', optional: true }];
+export const dmbPowerOff = () => [':A1:GPIO:INIT:OUT 1', ':A0:GPIO:INIT:OUT 0', { wait: DMB_OFF_MS }];
+export const dmbPowerOn = kind => (kind === 'spi'
+  ? [':A0:GPIO:INIT:OUT 0', ':A1:GPIO:INIT:OUT 0', { wait: DMB_UP_MS }]
+  : [':A0:GPIO:INIT:IN', ':A1:GPIO:INIT:OUT 0', { wait: DMB_UP_MS }, ':A0:GPIO:INIT:OUT 1']);
+
+// 'Melexis,MelexisIO,<serial>,v1.4.2' -> [1, 4, 2]; null when not found.
+export function firmwareVersion(idn) {
+  const f = String(idn ?? '').split(',').map(x => x.trim());
+  const m = f.length > 3 && /^v?(\d+)\.(\d+)(?:\.(\d+))?/i.exec(f[3]);
+  return m ? [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)] : null;
+}
+const versionBelow = (v, min) => { for (let i = 0; i < 3; i++) if (v[i] !== min[i]) return v[i] < min[i]; return false; };
+
 export const BUSES = Object.freeze({
   spi: {
     label: 'SPI, cable (:SPI)',
@@ -17,27 +44,44 @@ export const BUSES = Object.freeze({
     init: () => [':SPI:Init 0', ':CON:CS1:GPIO:INIT:OUT 0', ':SPI:BUFfer 1,1,1,1,0', ':VDD:3V3'],
   },
   spi2: {
-    label: 'SPI, header (:SPI2)',
+    label: 'SPI, header (:SPI2, DMB_Melexis.IO)',
     prefix: ':SPI2',
     kind: 'spi',
-    vdd: 'not switched by this page',
-    // As the reference apps: SPI2 on header H5 (MO/MI/SCK), chip select CS0
-    // on the RX pin, A3 held low (the bus-select pin, MS_A0_A1, for SPI).
-    // Mode 3 (§3.6) set explicitly: the cable path works on the firmware's
-    // default, but this port's default is not known. Not yet run on a part.
-    init: () => [':SPI2:Init 0', ':SPI2:SET:CS0 0', ':SPI2:CPOL 1', ':SPI2:CPHA 1', ':A3:GPIO:INIT:OUT 0'],
+    header: true,
+    vdd: '3.3 V (A1, photo relay S1)',
+    // The EVB90396 on the DMB_Melexis.IO rev1.0 on the board's headers, as
+    // the CesTest driver that passed on it does it (evb90396_py_api.py,
+    // CONNECTOR_HEADERS, 2026-12-02): SPI2 on H5, chip select CS0 on RX,
+    // mode 3, ~1 MHz, MS_A0_A1 on A0 held low, then a power cycle so the
+    // part starts in SPI.
+    // ':SPI2:Init 3' (no CS pins), not 'Init 0': SPI2's default CS0 is A2,
+    // which on the DMB is 5V_EN - an active-low relay - so 'Init 0' would put
+    // 5 V on the EVB on every transfer. RX idles high before it becomes CS0.
+    // Needs firmware v1.4.0 or newer: v1.0.1 reads all 0x00 on SPI2, and
+    // v0.5.1 also breaks ':SPI2:CPHA 1' (stores 2: mode 2 instead of 3).
+    minFirmware: [1, 4, 0],
+    init: () => [
+      ...DMB_RELEASE_5V,
+      ':SPI2:Init 3', ':RX:GPIO:INIT:OUT 1', ':SPI2:SET:CS0 0',
+      ':SPI2:CPOL 1', ':SPI2:CPHA 1', ':SPI2:FirstBit 0', ':SPI2:DATAsize 0', ':SPI2:PRESCaler 64',
+      ...dmbPowerOff(), ...dmbPowerOn('spi'),
+    ],
   },
   i2ch: {
-    label: 'I²C, header (SCL/SDA pins)',
+    label: 'I²C, header (DMB_Melexis.IO)',
     prefix: ':I2C',
     kind: 'i2c',
-    vdd: 'not switched by this page',
-    // The same wiring as the SPI header, for I²C: the board's main I²C
-    // (fmpi2c, "Pins SCL/SDA" in the firmware) on the header's SCL / SDA,
-    // and A3, which the SPI header path holds low, driven high so MS_A0_A1
-    // sits at VDD: I²C, address 0x13. The header's 3.3 V is always on, so
-    // the part is not power-cycled here. Not yet run on a part.
-    init: (cfg) => [':A3:GPIO:INIT:OUT 1', ':I2C:INIT', `:I2C:FREQuency ${cfg.i2cSpeed}`],
+    header: true,
+    vdd: '3.3 V (A1, photo relay S1)',
+    // The same daughter board, I²C on H4 (SDA, SCL: the board's main :I2C
+    // bus). The part powers up with MS_A0_A1 released (A0 an input, the EVB's
+    // pull-up takes it to VDD: I²C, address 0x13), then A0 is driven high.
+    minFirmware: [1, 4, 0],
+    init: (cfg) => [
+      ...DMB_RELEASE_5V,
+      ':I2C:INIT', `:I2C:FREQuency ${cfg.i2cSpeed}`,
+      ...dmbPowerOff(), ...dmbPowerOn('i2c'),
+    ],
   },
   i2c: {
     label: 'I²C (:I2C)',
@@ -301,7 +345,18 @@ export class Link extends EventTarget {
     this.boardIdn = idn.ok ? (idn.text.split(/\r?\n/).find(l => l.trim()) || 'answered, no identity') : 'no reply to *IDN?';
 
     try {
-      for (const cmd of BUSES[cfg.bus].init(cfg)) await this.query(cmd);
+      const bus = BUSES[cfg.bus];
+      if (bus.minFirmware) {
+        const v = firmwareVersion(this.boardIdn);
+        const need = 'v' + bus.minFirmware.join('.');
+        if (!v) this.log(`[SYSTEM] Firmware version not found in *IDN?; ${bus.label} needs ${need} or newer.
+`, 'log-warn');
+        else if (versionBelow(v, bus.minFirmware)) {
+          throw new Error(`Melexis IO firmware v${v.join('.')} is too old for ${bus.label}: ${need} or newer is needed `
+            + '(older firmware reads all 0x00 on the header). Update it with Tools → DFU update.');
+        }
+      }
+      await this.runSteps(bus.init(cfg));
       // POR to READY is 0.6-1.2 ms (§2.7); the SCPI round trips already cover
       // it, this only makes the margin explicit.
       await new Promise(r => setTimeout(r, 5));
@@ -317,11 +372,33 @@ export class Link extends EventTarget {
     this._changed();
   }
 
+  // Runs init steps (see dmbPowerOff): strings, { wait }, { cmd, optional }.
+  async runSteps(steps) {
+    for (const step of steps) {
+      if (typeof step === 'string') await this.query(step);
+      else if (step.wait) await new Promise(r => setTimeout(r, step.wait));
+      else if (step.optional) await this.tryQuery(step.cmd);
+      else await this.query(step.cmd);
+    }
+  }
+
+  // The part's supply: :VDD on the cable, the S1 relay (A1) on the DMB.
+  async supplyOn() {
+    const bus = this.bus;
+    if (bus?.header) await this.runSteps(dmbPowerOn(bus.kind));
+    else await this.query(':VDD:3V3');
+  }
+
+  async supplyOff() {
+    if (this.bus?.header) await this.runSteps(dmbPowerOff());
+    else await this.query(':VDD:OFF');
+  }
+
   busText() {
     const c = this.config;
     if (!c || c.driver !== 'scpi') return '--';
     if (BUSES[c.bus].kind === 'i2c') {
-      return `I²C${c.bus === 'i2ch' ? ' (header, A3 high)' : ''}, address ${hex(c.i2cAddr)}, ${c.i2cSpeed}Hz`;
+      return `I²C${c.bus === 'i2ch' ? ' (header)' : ''}, address ${hex(c.i2cAddr)}, ${c.i2cSpeed}Hz`;
     }
     return BUSES[c.bus].label;
   }

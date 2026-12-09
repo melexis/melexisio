@@ -6,12 +6,13 @@
 // ctx.magnet = { id, plane, info, set(id, plane), onChange(fn) }
 
 import { loadPref, savePref, setText } from './common.js';
-import { MAGNETS, VIEWS, PLANES, magnetById, viewFor, formulaLines } from '../magnets.js';
+import { MAGNETS, VIEWS, PLANES, magnetById, viewFor, planeFor, formulaLines } from '../magnets.js';
 
 export function initMagnet(ctx) {
   const saved = loadPref('magnet', {}) || {};
   let id = magnetById(saved.id).id;
-  let plane = PLANES.includes(saved.plane) ? saved.plane : 'xz';
+  // YZ by default: the DVK's slide runs along Y.
+  let plane = PLANES.includes(saved.plane) ? saved.plane : 'yz';
   // The view last used with each magnet, e.g. { joystick: 'angles' }.
   const lastView = (saved.views && typeof saved.views === 'object') ? { ...saved.views } : {};
   let view = viewFor(id, lastView[id]);
@@ -62,15 +63,16 @@ export function initMagnet(ctx) {
   function render() {
     const m = magnetById(id);
     for (const sel of selects) sel.value = id;
+    const eff = planeFor(id, plane);   // the slider's is fixed (YZ)
     for (const sel of planes) {
-      sel.value = plane;
+      sel.value = eff;
       const wrap = sel.closest('[data-plane-wrap]');
       if (wrap) wrap.hidden = !m.plane;
     }
     const stick = m.kind === 'stick';
     for (const el of document.querySelectorAll('[data-magnet-eq]')) el.hidden = (el.dataset.magnetEq === 'stick') !== stick;
     for (const el of document.querySelectorAll('[data-joystick-only]')) el.hidden = !stick;
-    const lines = formulaLines(id, plane);
+    const lines = formulaLines(id, eff);
     if (lines) {
       setText('formula-legacy-dial', lines.legacy.join('\n'));
       setText('formula-sfi-dial', lines.sfi.join('\n'));
@@ -78,7 +80,7 @@ export function initMagnet(ctx) {
     const notes = {
       joystick: 'Push: the field rising above its value at Zero (Magnet tab, Angle view).',
       knob: 'Turning knob: the field turns in the chip plane. Push: the field rising above its value at Zero (Magnet tab, Angle view).',
-      slider: `The field turns in the ${plane.toUpperCase()} plane as the magnet slides. The Magnet tab's Position view turns this into mm.`,
+      slider: `The magnet slides along Y: the field turns in the YZ plane. The Magnet tab's Position view turns this into mm.`,
       offaxis: `The magnet turns beside the chip: the field turns in the ${plane.toUpperCase()} plane.`,
     };
     setText('formula-note', notes[id]);
@@ -110,7 +112,7 @@ export function initMagnet(ctx) {
 
   const api = {
     get id() { return id; },
-    get plane() { return plane; },
+    get plane() { return planeFor(id, plane); },
     get info() { return magnetById(id); },
     get view() { return view; },
     set,

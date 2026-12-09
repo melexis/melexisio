@@ -4,7 +4,7 @@
 // sim.js. The simulator checks the CRC of every command it receives, so a
 // framing bug fails here.
 import assert from 'node:assert/strict';
-import { Link } from './link.js';
+import { Link, firmwareVersion } from './link.js';
 import { Mlx90396, maskOf, decodeStatus, resetTook } from './mlx90396.js';
 import { makeChip, makeBoard } from './sim.js';
 
@@ -182,6 +182,53 @@ await test('store (HS) unlocks first, survives a reset, and a locked HS does not
   await chip.writeRegister(0x32, orig);
   assert.equal((await chip.readRegister(0x32)).value, 0x1234);
   await link.close();
+});
+
+// The header buses on the DMB_Melexis.IO, without a port: the commands the
+// page sends, in order, against what the CesTest driver does on that board.
+async function headerBringUp(bus, idn) {
+  const link = new Link();
+  const sent = [];
+  link.port = {};
+  link.config = { driver: 'scpi', bus, i2cAddr: 0x13, i2cSpeed: '400k' };
+  link.query = async cmd => { sent.push(cmd); return cmd === '*IDN?' ? idn : ''; };
+  await link.bringUp();
+  return { link, sent: sent.filter(c => c !== '*IDN?') };
+}
+
+await test('firmware version from *IDN?', () => {
+  assert.deepEqual(firmwareVersion('Melexis,MelexisIO,123,v1.4.2'), [1, 4, 2]);
+  assert.deepEqual(firmwareVersion('Melexis,MelexisIO,SIMULATED,1.0'), [1, 0, 0]);
+  assert.equal(firmwareVersion('garbage'), null);
+});
+
+await test('SPI header (DMB): never drives A2, mode 3, MS low through a power cycle', async () => {
+  const { link, sent } = await headerBringUp('spi2', 'Melexis,MelexisIO,1,v1.4.2');
+  assert.equal(link.busState, 'ready');
+  assert.ok(sent.includes(':SPI2:Init 3') && !sent.some(c => /^:SPI2:Init [012]$/.test(c)), 'Init 3: SPI2 default CS0 is A2 = 5V_EN');
+  assert.ok(!sent.some(c => /^:A2:GPIO:(INIT|\d)/.test(c)), 'A2 (5V_EN) is never driven');
+  assert.ok(sent.indexOf(':RX:GPIO:INIT:OUT 1') < sent.indexOf(':SPI2:SET:CS0 0'));
+  assert.ok(sent.includes(':SPI2:CPOL 1') && sent.includes(':SPI2:CPHA 1'));
+  const off = sent.indexOf(':A1:GPIO:INIT:OUT 1'), on = sent.lastIndexOf(':A1:GPIO:INIT:OUT 0');
+  assert.ok(off >= 0 && on > off, 'power off, then on');
+  assert.ok(sent.slice(off, on).includes(':A0:GPIO:INIT:OUT 0'), 'MS low before the supply comes');
+  assert.ok(!sent.slice(on).some(c => /^:A0:/.test(c)), 'MS not moved after power-up');
+});
+
+await test('I²C header (DMB): MS released at power-up, then driven high', async () => {
+  const { link, sent } = await headerBringUp('i2ch', 'Melexis,MelexisIO,1,v1.4.2');
+  assert.equal(link.busState, 'ready');
+  const on = sent.lastIndexOf(':A1:GPIO:INIT:OUT 0');
+  assert.ok(sent.slice(0, on).includes(':A0:GPIO:INIT:IN'));
+  assert.equal(sent[sent.length - 1], ':A0:GPIO:INIT:OUT 1');
+  assert.ok(!sent.some(c => /^:A2:GPIO:(INIT|\d)/.test(c)));
+});
+
+await test('header buses refuse firmware older than v1.4.0', async () => {
+  const { link, sent } = await headerBringUp('spi2', 'Melexis,MelexisIO,1,v1.0.1');
+  assert.equal(link.busState, 'failed');
+  assert.match(link.busError, /v1\.0\.1 is too old/);
+  assert.equal(sent.length, 0);
 });
 
 console.log(`\n${passed} passed`);

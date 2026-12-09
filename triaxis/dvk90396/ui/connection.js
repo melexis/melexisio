@@ -55,13 +55,30 @@ export function initConnectionTab(ctx) {
     } else if (scl === 1 && sda === 1) {
       text = 'SCL and SDA are both free (high), so the lines are fine and the part is not answering as I²C at this address. Try Scan 0x10–0x13 below. '
         + (header
-          ? 'If nothing answers: check that A3 goes to MS_A0_A1. The part may read that pin only when it powers up, and the header\'s 3.3 V stays on: unplug and replug the board\'s USB, then connect again.'
-          : 'If nothing answers, the bus-select pin is not at VDD (CS1 may not be wired to it on this board): unplug the SPI cable.');
+          ? 'If nothing answers: check that the EVB has 3.3 V (A1 low switches relay S1 on the DMB on) and that A0 (MS_A0_A1) is high. The part reads MS only when it powers up: disconnect and connect again to power-cycle it.'
+          : 'If nothing answers, the part is probably not on I²C. NV_COMM_SEL forced to I²C answers at 0x12. On auto it answers at 0x13, but only if it started without the SPI cable. Otherwise try connecting over SPI.');
     } else {
       text = 'Could not read the SCL / SDA levels from the board.';
     }
     setText('chip-result', `No valid answer: ${why}. Lines: SCL ${lv(scl)}, SDA ${lv(sda)}. ${text}`);
     ctx.log(`[TEST] I²C lines idle: SCL ${lv(scl)}, SDA ${lv(sda)}. ${text}\n`, 'log-badprompt');
+  }
+
+  // SPI gave a flat reply: MISO never moved. On auto the part picks its bus
+  // once, at power-up (seen on a part, 2026-12-04). On the DMB the page
+  // power-cycles it with MS (A0) low, so a flat reply there means no supply,
+  // old firmware, or the bus forced to I²C.
+  function diagnoseSpi(why, rx) {
+    const flat = rx.every(b => b === 0x00) ? 'low' : rx.every(b => b === 0xFF) ? 'high' : null;
+    if (!flat) return;
+    const header = link.config?.bus === 'spi2';
+    const text = `MISO stayed ${flat} for the whole reply, so the part is not answering on SPI. `
+      + (header
+        ? 'Measure the EVB\'s +3.3V pin: 0 V means relay S1 on the DMB is off (A1 must be low). '
+          + 'With 3.3 V there, check that the board runs firmware v1.4.0 or newer (*IDN?) and that NV_COMM_SEL is not forced to I²C (try the I²C header connection).'
+        : 'Check that NV_COMM_SEL is not forced to I²C (it then answers on I²C at 0x12), and that the SPI cable is in.');
+    setText('chip-result', `No valid answer: ${why}. ${text}`);
+    ctx.log(`[TEST] ${text}\n`, 'log-badprompt');
   }
 
   async function testConnection() {
@@ -96,6 +113,7 @@ export function initConnectionTab(ctx) {
       setText('chip-status', attempt.res ? describeStatus(attempt.res.status) : '--');
       ctx.log(`[TEST] No valid answer from the MLX90396: ${why}\n`, 'log-badprompt');
       if (ctx.busKind() === 'i2c') await diagnoseI2c(why);
+      else if (attempt.res?.rx?.length) diagnoseSpi(why, attempt.res.rx);
       return;
     }
 
@@ -302,18 +320,22 @@ export function initConnectionTab(ctx) {
     setText('board-vdd', v ?? 'no answer to :VDD?');
   }
   $('btn-vdd-read').addEventListener('click', readVdd);
-  $('btn-vdd-on').addEventListener('click', async () => {
+  // On the DMB the part's 3.3 V is relay S1 (A1), not the board's :VDD.
+  const onHeader = () => Boolean(link.bus?.header);
+  async function supply(on) {
     await activity.stop();
-    const r = await link.tryQuery(':VDD:3V3');
-    ctx.log(r.ok ? '[SUPPLY] 3.3 V on.\n' : `[SUPPLY] ${r.text}\n`, r.ok ? 'log-okprompt' : 'log-badprompt');
-    await readVdd();
-  });
-  $('btn-vdd-off').addEventListener('click', async () => {
-    await activity.stop();
-    const r = await link.tryQuery(':VDD:OFF');
-    ctx.log(r.ok ? '[SUPPLY] Supply off. The part restarts with its NVRAM settings when powered again.\n' : `[SUPPLY] ${r.text}\n`, r.ok ? 'log-okprompt' : 'log-badprompt');
-    await readVdd();
-  });
+    try {
+      await (on ? link.supplyOn() : link.supplyOff());
+      ctx.log(on ? `[SUPPLY] 3.3 V on${onHeader() ? ' (A1 low, relay S1)' : ''}.\n`
+        : `[SUPPLY] Supply off${onHeader() ? ' (A1 high, A0 low)' : ''}. The part restarts with its NVRAM settings when powered again.\n`, 'log-okprompt');
+    } catch (err) {
+      ctx.log(`[SUPPLY] ${err.message}\n`, 'log-badprompt');
+    }
+    if (onHeader()) setText('board-vdd', on ? '3.3 V through relay S1 (A1 low)' : 'off (A1 high)');
+    else await readVdd();
+  }
+  $('btn-vdd-on').addEventListener('click', () => supply(true));
+  $('btn-vdd-off').addEventListener('click', () => supply(false));
 
   // Keep the I²C fields in step with the session.
   let lastConfig = null;

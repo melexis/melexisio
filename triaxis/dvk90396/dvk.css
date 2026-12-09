@@ -976,7 +976,26 @@ button.nv-bit:focus-visible { outline: 2px solid var(--color-accent); outline-of
 .angle-pad-card { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-3); }
 /* The canvas takes the card's spare height; the pad is drawn in the
    largest circle that fits (ui/angles.js). */
-.angle-pad { flex: 1 1 0; min-height: 12rem; width: 100%; display: block; }
+.angle-pad-body { flex: 1 1 0; min-height: 12rem; width: 100%; display: flex; align-items: stretch; gap: var(--space-2); }
+.angle-pad { flex: 1 1 0; min-width: 0; min-height: 0; display: block; }
+/* The push gauge beside the pad (magnets with a push): one column per side,
+   filled from the bottom; the line is the push threshold, at 2/3 of the
+   height, so the bar shows a push going past it. Dark, like the pad. */
+.push-gauge { flex: none; width: 3rem; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 9px 0; }
+.push-gauge[hidden], #pos-models[hidden], .angle-sub > span[hidden] { display: none; }
+.push-gauge__bar {
+  position: relative; flex: 0 1 10rem; min-height: 4rem; width: 28px;
+  display: flex; gap: 2px; padding: 2px;
+  background: #030816; border: 1px solid #1e293b; border-radius: var(--radius-sm);
+}
+.push-gauge__col { position: relative; flex: 1; }
+.push-gauge__fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-radius: 2px 2px 0 0; }
+.push-gauge__fill--legacy { background: #3987e5; }
+.push-gauge__fill--sfi { background: #d95926; }
+.push-gauge__line { position: absolute; left: -4px; right: -4px; bottom: calc(2px + (100% - 4px) * 2 / 3); height: 2px; background: #9fb3c1; }
+.push-gauge__label { font-size: var(--font-size-xs); color: var(--color-ink-muted); }
+.push-gauge[data-pushed="true"] .push-gauge__bar { border-color: #e2e8f0; box-shadow: 0 0 0 1px #e2e8f0; }
+.push-gauge[data-pushed="true"] .push-gauge__label { color: var(--color-ink); font-weight: 700; }
 .angle-pad__legend {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-1) var(--space-4);
   font-size: var(--font-size-sm); color: var(--color-ink);
@@ -1008,7 +1027,8 @@ body.menus-hidden .header-row { display: none; }
   /* Pad first, then the two number cards side by side. */
   .angles-row { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
   .angle-pad-card { grid-column: 1 / -1; order: -1; }
-  .angle-pad { flex: none; aspect-ratio: 1; max-width: 420px; }
+  .angle-pad-body { flex: none; max-width: calc(420px + 3rem); }
+  .angle-pad { aspect-ratio: 1; }
 }
 @media (max-width: 560px) {
   .angles-row { grid-template-columns: 1fr; }
@@ -1018,7 +1038,8 @@ body.menus-hidden .header-row { display: none; }
 @media (min-width: 901px) and (max-width: 1360px) {
   body.help-open .angles-row { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
   body.help-open .angle-pad-card { grid-column: 1 / -1; order: -1; }
-  body.help-open .angle-pad { flex: none; aspect-ratio: 1; max-width: 420px; }
+  body.help-open .angle-pad-body { flex: none; max-width: calc(420px + 3rem); }
+  body.help-open .angle-pad { aspect-ratio: 1; }
 }
 @media (max-width: 640px) {
   body { padding: var(--space-2); }

@@ -17,8 +17,10 @@ import { isClipped } from '../angles.js';
 const GIMBAL_FULL_SCALE_DEG = 60;
 const NO_MAG_STD_MT = 2;
 const NO_MAG_DIFF_MT_MM = 1;
-const PRESS_THRESHOLD_MT_MM = 10;
 const SMOOTHING = 0.35;
+// Press: the SFI strength risen this much (mT/mm) above its value at Zero.
+// The Angle view sets it (its "Push at" field); 5 until it does.
+const PRESS_RISE_DEFAULT = 5;
 
 const MASK_PX01 = 0xFC000;   // X0 Y0 Z0 X1 Y1 Z1
 const MASK_PX23 = 0x03F00;   // X2 Y2 Z2 X3 Y3 Z3
@@ -40,6 +42,14 @@ export function initCalibrationTab(ctx) {
   let zeroSfi = { alpha: 90, beta: 90 };
   let zeroStd = { alpha: 90, beta: 90 };
   let live = { sfi: { alpha: 90, beta: 90 }, std: { alpha: 90, beta: 90 } };
+  // The joystick's push: the field strengths at Zero (stick released), from
+  // every channel of each side: |B| of Bx, By, Bz, and |∇B| of X02, Z02, Y13,
+  // Z13. Tilting the stick only turns the field between those channels; a
+  // push brings the magnet closer and raises all of them. (√(Z02² + Z13²)
+  // alone, the voxdale Press, also moves with tilt.)
+  let liveMag = { std: NaN, sfi: NaN };
+  let rest = null;
+  let pressRise = PRESS_RISE_DEFAULT;
   let smooth = null;
   // The Angles tab (ui/angles.js) shows the same frames another way; it
   // drives this loop through ctx.joystick rather than running its own.
@@ -161,11 +171,13 @@ export function initCalibrationTab(ctx) {
     const sfiBeta = sfiHas ? sfi.betaDeg : 90;
 
     live = { sfi: { alpha: sfiAlpha, beta: sfiBeta }, std: { alpha: stdAlpha, beta: stdBeta } };
+    liveMag = { std: std.signalStrength, sfi: sfiMag };
 
     const frame = {
       std: { alpha: std.alphaDeg, beta: std.betaDeg, has: stdHas, mag: std.signalStrength, clipped: Boolean(sample.clipped?.std) },
       sfi: { alpha: sfi.alphaDeg, beta: sfi.betaDeg, has: sfiHas, mag: sfiMag, clipped: Boolean(sample.clipped?.sfi) },
       zero: { std: { ...zeroStd }, sfi: { ...zeroSfi } },
+      rest: rest ? { ...rest } : null,   // { std, sfi } strengths at Zero
       formula,
       // The smoothed field (mT, mT/mm), for the other magnets' angles (../magnets.js).
       field: { ...s },
@@ -202,9 +214,10 @@ export function initCalibrationTab(ctx) {
     setText('sig-u-bx', u(s.bx, 1)); setText('sig-u-by', u(s.by, 1)); setText('sig-u-bz', u(s.bz, 1));
     setText('sig-u-x02', u(s.x02, 2)); setText('sig-u-z02', u(s.z02, 2));
     setText('sig-u-y13', u(s.y13, 2)); setText('sig-u-z13', u(s.z13, 2));
-    const press = Math.hypot(s.z02, s.z13);
-    setText('sig-press-mag', `${press.toFixed(1)} mT/mm`);
-    setText('sig-press', press >= PRESS_THRESHOLD_MT_MM ? 'PUSHED' : '--');
+    // Press: |∇B| above its value at Zero, against the Angle view's Push at.
+    const rise = rest && Number.isFinite(rest.sfi) ? sfiMag - rest.sfi : NaN;
+    setText('sig-press-mag', Number.isFinite(rise) ? `${rise >= 0 ? '+' : '−'}${Math.abs(rise).toFixed(1)} mT/mm` : 'Zero first');
+    setText('sig-press', Number.isFinite(rise) && rise >= pressRise ? 'PUSHED' : '--');
   }
 
   // --- Data sources ---
@@ -312,6 +325,7 @@ export function initCalibrationTab(ctx) {
   function zero() {
     zeroSfi = { ...live.sfi };
     zeroStd = { ...live.std };
+    rest = Number.isFinite(liveMag.std) || Number.isFinite(liveMag.sfi) ? { ...liveMag } : null;
     setText('cal-zero-status', zeroText());
     emitState();
   }
@@ -328,6 +342,7 @@ export function initCalibrationTab(ctx) {
     get running() { return running; },
     get formula() { return formula; },
     zeroText,
+    setPressRise(v) { if (v > 0) pressRise = v; },
     onFrame(fn) { frameListeners.add(fn); },
     onState(fn) { stateListeners.add(fn); },
   };

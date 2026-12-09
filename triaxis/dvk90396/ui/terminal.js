@@ -239,7 +239,8 @@ export function initTerminal(ctx) {
       e.preventDefault();
     } else if (e.key === 'Escape') {
       setOpen(false);
-      openBtn.focus();
+      // The button sits in the Help panel; with the panel closed, focus Help instead.
+      (openBtn.offsetParent ? openBtn : $('btn-open-help'))?.focus();
     }
   });
 
@@ -272,7 +273,7 @@ export function initTerminal(ctx) {
   $('term-close').addEventListener('click', () => setOpen(false));
   openBtn.addEventListener('click', () => setOpen(!isOpen()));
 
-  // Ctrl+` toggles the drawer, also with the menus (and so its button) hidden.
+  // Ctrl+` toggles the drawer, also with the Help panel (and so its button) closed.
   document.addEventListener('keydown', e => {
     if (e.ctrlKey && e.key === '`') {
       e.preventDefault();

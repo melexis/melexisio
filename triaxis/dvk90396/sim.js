@@ -40,8 +40,9 @@ const SLIDE_K = 3600;   // Bz(0) = 2k/h³ = 900 counts
 export const slideX = t => SLIDE_HALF_MM * Math.sin(t * 0.6);
 const clip12 = v => Math.max(-2048, Math.min(2047, Math.round(v)));
 // flip: the magnet turned over (Z negative on top), as on a part whose
-// polarity the page must find before the ends make sense.
-function slideField(t, flip = false) {
+// polarity the page must find before the ends make sense. axis 'y': the
+// slide runs along Y instead (makeChip({ slide: 'y' })).
+function slideField(t, flip = false, axis = 'x') {
   const xm = slideX(t);
   const h = SLIDE_H_MM;
   const k = flip ? -SLIDE_K : SLIDE_K;
@@ -50,11 +51,19 @@ function slideField(t, flip = false) {
     const r5 = (x * x + h * h) ** 2.5;
     return { x: (k * 3 * x * h) / r5, z: (k * (2 * h * h - x * x)) / r5 };
   };
-  const px = [at(-0.25), at(0), at(0.25), at(0)];
   const f = {};
-  px.forEach((p, i) => { f[`X${i}`] = clip12(p.x); f[`Y${i}`] = 0; f[`Z${i}`] = clip12(p.z); });
-  f.X02 = clip12(4 * (px[0].x - px[2].x)); f.Y02 = 0; f.Z02 = clip12(4 * (px[0].z - px[2].z));
-  f.X13 = 0; f.Y13 = 0; f.Z13 = 0;
+  if (axis === 'y') {
+    // Along Y: pixels 1 and 3 sit ±0.25 mm along Y, the field turns in Y-Z.
+    const py = [at(0), at(0.25), at(0), at(-0.25)];
+    py.forEach((p, i) => { f[`X${i}`] = 0; f[`Y${i}`] = clip12(p.x); f[`Z${i}`] = clip12(p.z); });
+    f.X02 = 0; f.Y02 = 0; f.Z02 = 0;
+    f.X13 = 0; f.Y13 = clip12(4 * (py[1].x - py[3].x)); f.Z13 = clip12(4 * (py[1].z - py[3].z));
+  } else {
+    const px = [at(-0.25), at(0), at(0.25), at(0)];
+    px.forEach((p, i) => { f[`X${i}`] = clip12(p.x); f[`Y${i}`] = 0; f[`Z${i}`] = clip12(p.z); });
+    f.X02 = clip12(4 * (px[0].x - px[2].x)); f.Y02 = 0; f.Z02 = clip12(4 * (px[0].z - px[2].z));
+    f.X13 = 0; f.Y13 = 0; f.Z13 = 0;
+  }
   f.VDD = 1100;
   return f;
 }
@@ -86,7 +95,7 @@ export function makeChip({ addr = 0x13, crc = true, moving = false, slide = fals
   // press(k) scales the magnetic channels, as a magnet pushed closer would
   // (tests of the push on the Angles tab).
   let pressScale = 1;
-  const rawField = () => (slide ? slideField((Date.now() - t0) / 1000, slide === 'flipped')
+  const rawField = () => (slide ? slideField((Date.now() - t0) / 1000, slide === 'flipped', slide === 'y' ? 'y' : 'x')
     : moving ? movingField((Date.now() - t0) / 1000) : STATIC_FIELD);
   const field = () => {
     const f = rawField();

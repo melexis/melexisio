@@ -16,7 +16,7 @@ import { parseChipCommand, describeReply, isChipCommand, CHIP_COMMANDS, frameByt
 import { makeChip } from './sim.js';
 import { wrapDelta, deflection, padPoint, isClipped, formatDeg } from './angles.js';
 import { stepDecimals } from './ui/plot.js';
-import { MAGNETS, VIEWS, magnetById, viewFor, dialAngles, formulaLines, isPushed } from './magnets.js';
+import { MAGNETS, VIEWS, magnetById, viewFor, planeFor, dialAngles, formulaLines, isPushed } from './magnets.js';
 
 let passed = 0;
 async function test(name, fn) {
@@ -494,12 +494,16 @@ await test('Magnets: each magnet\'s angle per the 2026-11-30 slides, push from r
   assert.deepEqual(formulaLines('offaxis', 'yz'), { legacy: ['θ = atan2(Bz, By)'], sfi: ['θ = atan2(Z13, Y13)'] });
   assert.equal(magnetById('nope').id, 'joystick');
   assert.deepEqual(MAGNETS.map(m => m.n), [0, 1, 2, 3]);
-  // Magnet tab views: Angle for every magnet, Position for the slider only, Joystick for the joystick only
+  // Magnet tab views: Angle for every magnet but the slider, Position for the slider only, Joystick for the joystick only
   assert.deepEqual(MAGNETS.map(m => m.views[0]), ['joystick', 'angles', 'position', 'angles']);
-  for (const m of MAGNETS) assert.ok(m.views.includes('angles') && m.views.every(v => VIEWS[v]));
+  for (const m of MAGNETS) assert.ok(m.views.includes('angles') === (m.id !== 'slider') && m.views.every(v => VIEWS[v]));
   assert.deepEqual(MAGNETS.filter(m => m.views.includes('position')).map(m => m.id), ['slider']);
   assert.deepEqual(MAGNETS.filter(m => m.views.includes('joystick')).map(m => m.id), ['joystick']);
-  assert.equal(viewFor('slider', 'angles'), 'angles');
+  assert.deepEqual(MAGNETS.find(m => m.id === 'slider').views, ['position']);
+  assert.equal(viewFor('slider', 'angles'), 'position');
+  // The slider is YZ only; the off-axis holder keeps the choice.
+  assert.equal(planeFor('slider', 'xz'), 'yz');
+  assert.equal(planeFor('offaxis', 'xz'), 'xz');
   assert.equal(viewFor('knob', 'position'), 'angles');
   assert.equal(viewFor('joystick', undefined), 'joystick');
   // Push: a rise above rest

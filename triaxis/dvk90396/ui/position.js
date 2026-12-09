@@ -20,7 +20,6 @@ import { drawTrack } from './track.js';
 const RECORD_WINDOW_MS = 400;   // a recorded point averages the samples this recent
 const BUFFER = 16;
 const FULL_SCALE = 2047;        // 12-bit output; -2048 counts as clipped too
-const TRAIL = 30;
 const LINE = '#3987e5';
 
 const finite = Number.isFinite;
@@ -31,7 +30,7 @@ export function initPositionCard(ctx) {
   const endOk = e => e && finite(e.ax);
   const state = {
     pixel: ['0', '1', '2', '3', 'avg'].includes(saved.pixel) ? saved.pixel : '0',
-    axis: saved.axis === 'y' ? 'y' : 'x',
+    axis: 'y',   // the DVK's slide runs along Y only (magnets.js fixedPlane)
     polarity: saved.polarity === 1 || saved.polarity === -1 ? saved.polarity : null,
     zero: saved.zero && finite(saved.zero.ax) ? saved.zero : { ax: 0, ay: 0 },
     points: Array.isArray(saved.points) ? saved.points.filter(p => finite(p.mm)) : [],
@@ -42,19 +41,16 @@ export function initPositionCard(ctx) {
   };
   let recent = [];   // { t, x, y, z, clipped }
   let model = null;  // endsModel(...) or the legacy { legacy: true, fit, table }
-  const trail = [];
   let last = { pos: NaN, table: NaN, angle: NaN };
   let trackDirty = true;
 
   const pixelSel = $('pos-pixel');
-  const axisSel = $('pos-axis');
   const mmInp = $('pos-mm');
   const travelInp = $('pos-travel');
   const body = $('pos-body');
   const panel = $('pos-calib-panel');
   const calibBtn = $('pos-calib');
   pixelSel.value = state.pixel;
-  axisSel.value = state.axis;
   travelInp.value = state.travel ? String(state.travel) : '';
 
   const save = () => savePref('position', state);
@@ -71,8 +67,10 @@ export function initPositionCard(ctx) {
     prefKey: 'posPlot',
     styleOf: key => ({ color: LINE, dash: key.startsWith('Table') ? [6, 4] : null }),
     fixedRange: () => (model?.ok ? [0, model.span] : [-180, 180]),
+    fixedDefault: true,   // the whole travel: a magnet at rest is a flat line, not noise zoomed in
     limits: [],
-    minSpan: 0.2,
+    // Zoomed in (Whole travel off): never closer than a tenth of the travel.
+    minSpan: () => (model?.ok ? model.span / 10 : 5),
     format: v => (Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(2)),
     noun: 'samples',
     countLabel: 'sample #',
@@ -149,7 +147,6 @@ export function initPositionCard(ctx) {
       if (!table.monotonic) note('The recorded positions do not move one way as the angle rises. Check the points: one was probably recorded at the wrong position, or with the magnet still moving.');
     }
     plot.setChannels(plotKeys());
-    trail.length = 0;
     trackDirty = true;
     showEnds();
   }
@@ -273,7 +270,11 @@ export function initPositionCard(ctx) {
       : calibrated ? fmtPos(finite(pos) ? pos : tab)
         : `${wrapDeg(angle - state.zero[angleKey()]).toFixed(1)}°`);
     setText('pos-dipole-mm', fmtPos(pos));
-    setText('pos-table-mm', finite(tab) ? fmtPos(tab) : model?.ok ? 'needs extra points' : '--');
+    setText('pos-table-mm', fmtPos(tab));
+    // Only what this slide uses: its own angle; the table with extra points.
+    $('pos-ax-wrap').hidden = state.axis === 'y';
+    $('pos-ay-wrap').hidden = state.axis !== 'y';
+    $('pos-models').hidden = !(model?.legacy || model?.hasTable);
 
     const card = $('pos-big').closest('.pos-num-card');
     const st = clipped ? 'clipped' : outside ? 'outside' : '';
@@ -294,30 +295,47 @@ export function initPositionCard(ctx) {
     else { out[keys[0]] = finite(pos) ? Math.round(pos * 1000) / 1000 : NaN; out[keys[1]] = finite(tab) ? Math.round(tab * 1000) / 1000 : NaN; }
     plot.push(out);
     last = { pos, table: tab, angle: good ? angle : NaN };
-    trail.push(pos);
-    if (trail.length > TRAIL) trail.shift();
     trackDirty = true;
   }
 
   // --- Track: drawn when something changed and the tab is shown ---
   const track = $('pos-track');
-  function paintTrack() {
+  // The drawn magnet glides toward each new sample instead of jumping to it
+  // (samples come every 10-100 ms): an exponential ease with this time
+  // constant.
+  const EASE_MS = 100;
+  let shown = NaN;
+  let shownAt = 0;
+  let ariaSaid = '';
+  function paintTrack(now) {
     const ok = Boolean(model?.ok);
+    const target = ok ? last.pos : NaN;
+    if (!finite(target)) shown = NaN;
+    else if (!finite(shown)) shown = target;
+    else shown += (target - shown) * (1 - Math.exp(-Math.max(0, now - shownAt) / EASE_MS));
+    shownAt = now;
+    const tol = ok ? model.span * 0.02 : 0;
+    const beyond = !finite(last.pos) ? '' : last.pos < -tol ? ' · beyond A' : ok && last.pos > model.span + tol ? ' · beyond B' : '';
     drawTrack(track, {
       ok,
       unit: model?.unit, span: model?.span, chip: model?.chip,
-      pos: last.pos, table: last.table, trail,
-      // The arrow leans toward the end the magnet is on: when the position
-      // falls as the angle rises (h < 0), end B is on the negative side.
-      angle: ok && model.fit.h < 0 ? -last.angle : last.angle,
-      note: model?.legacy ? 'Record the two ends to draw the slide' : undefined,
+      pos: shown, table: last.table,
+      ends: { a: Boolean(state.ends.a), b: Boolean(state.ends.b) },
+      axis: state.axis.toUpperCase(),
+      label: finite(last.pos) ? `${fmtPos(last.pos)}${beyond}` : '',
+      note: model?.legacy ? 'Record the two ends to draw the slide'
+        : !(state.ends.a && state.ends.b) ? 'Slide the magnet against each stop and record end A and end B'
+          : model?.reason ? `Not calibrated: ${model.reason}` : undefined,
     });
-    track.setAttribute('aria-label', ok
-      ? `The slide, end A to end B (${model.span} ${model.unit}). Magnet at ${fmtPos(last.pos)}; chip at ${fmtPos(model.chip)}.`
-      : 'The slide: not calibrated. Record both ends.');
+    const said = ok
+      ? `The slide along ${state.axis.toUpperCase()}, end A to end B (${model.span} ${model.unit}). Magnet at ${fmtPos(last.pos)}${beyond}; chip at ${fmtPos(model.chip)}.`
+      : 'The slide: not calibrated. Record both ends.';
+    if (said !== ariaSaid) { ariaSaid = said; track.setAttribute('aria-label', said); }
+    // Keep drawing while the magnet is still gliding.
+    return finite(shown) && Math.abs(target - shown) > model.span * 1e-3;
   }
-  (function loop() {
-    if (trackDirty && track.offsetParent !== null) { trackDirty = false; paintTrack(); }
+  (function loop(now) {
+    if (track.offsetParent !== null && trackDirty) trackDirty = paintTrack(now ?? performance.now());
     requestAnimationFrame(loop);
   })();
   window.addEventListener('resize', () => { trackDirty = true; });
@@ -329,19 +347,10 @@ export function initPositionCard(ctx) {
     recent = [];
     save();
   });
-  axisSel.addEventListener('change', () => {
-    state.axis = axisSel.value === 'y' ? 'y' : 'x';
-    save();
-    rebuildModel();
-    renderTable();
-    // The slide's direction is the plane its field turns in (ui/magnet.js).
-    const mg = ctx.magnet;
-    if (mg?.info.plane) mg.set(mg.id, state.axis === 'y' ? 'yz' : 'xz');
-  });
 
   // This tab works only with the linear slider (magnet 2). Another magnet
   // picked: the tab shows only a note offering the slider, and ignores the
-  // samples. The slider's plane is "Slides along".
+  // samples. The slider runs along Y only.
   function followMagnet() {
     const mg = ctx.magnet;
     if (!mg) return;
@@ -350,15 +359,8 @@ export function initPositionCard(ctx) {
     $('tab-position').classList.toggle('is-off', !slider);
     setText('pos-magnet-text', `The Position tab works with magnet 2, the linear slider. Magnet picked: ${mg.info.n} · ${mg.info.name}.`);
     if (slider) trackDirty = true;
-    if (mg.info.plane) {
-      const axis = mg.plane === 'yz' ? 'y' : 'x';
-      if (axisSel.value !== axis) {
-        axisSel.value = axis;
-        axisSel.dispatchEvent(new Event('change'));
-      }
-    }
   }
-  $('pos-use-slider').addEventListener('click', () => ctx.magnet?.set('slider', state.axis === 'y' ? 'yz' : 'xz'));
+  $('pos-use-slider').addEventListener('click', () => ctx.magnet?.set('slider'));
   ctx.magnet?.onChange(followMagnet);
   followMagnet();
 
