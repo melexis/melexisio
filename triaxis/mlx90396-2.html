@@ -840,16 +840,19 @@
         log(`Serial port open: ${window.melexisSerial.describe(state.port)}, ${window.melexisSerial.describeLine(window.melexisSerial.lineOptions(state.port))}.`);
 
         /* Order from the reference implementation: peripheral, the second chip
-         * select parked as an output, the connector buffers, then power. Mode 3
-         * (CPOL 1, CPHA 1) is what the part specifies. */
+         * select parked as an output, the connector buffers, then power. Mode 0
+         * (the firmware's default; the part samples on the rising edge in mode 0
+         * and mode 3 alike). Not CPHA 1: firmware v0.5.1 stores 2 for it and the
+         * port ends up in 1-edge phase, i.e. mode 2 with CPOL 1, which the part
+         * does not read. */
         await scpi(`${SPI}:Init 0`);
         await scpi(":CON:CS1:GPIO:INIT:OUT 0");
         await scpi(`${SPI}:BUFfer 1,1,1,1,0`);
-        await scpi(`${SPI}:CPOL 1`);
-        await scpi(`${SPI}:CPHA 1`);
+        await scpi(`${SPI}:CPOL 0`);
+        await scpi(`${SPI}:CPHA 0`);
         await scpi(`${SPI}:CS0 1`);
         await scpi(ui.vddRail.value);
-        log(`SPI ready, mode 3, supply ${ui.vddRail.options[ui.vddRail.selectedIndex].text}.`);
+        log(`SPI ready, mode 0, supply ${ui.vddRail.options[ui.vddRail.selectedIndex].text}.`);
 
         // Leave whatever mode the part was left in; only then is it idle enough
         // to answer a measurement command predictably.

@@ -14,6 +14,8 @@
 
 ## The top bar
 
+![The title bar, the Start and Stop buttons and the tab bar](resources/help/toolbar.png)
+
 - **Start** - starts reading the sensor and moving the pictures.
 - **Stop** - stops reading. The pictures go back to the centre.
 - **Status** - shows **Idle** (stopped), **Running** or **Error**.
@@ -23,6 +25,8 @@
 ## Connecting to the board
 
 The connection window has a few settings. The defaults are right for the standard demo kit.
+
+![The connection window with its default settings](resources/help/connect.png)
 
 - **Target Device Driver**
     - **SCPI Bridge** - the normal choice for the Melexis IO board. All controls work.
@@ -43,6 +47,8 @@ Choose a screen with the tabs above the demo area. Only the screen you are looki
 
 ### Thumbstick with twist
 
+![The Thumbstick with twist screen](resources/help/twist.jpg)
+
 - **The disk** is the magnet. It slides when you push the knob and turns when you twist it. The dark half is the north pole, the gold half the south pole.
 - **The grid** shows 2.5 mm of travel in each direction from the centre.
 - **Zero Position** - makes the knob's current position the new centre. Use it while **Running**, with your hand off the knob.
@@ -53,6 +59,8 @@ Choose a screen with the tabs above the demo area. Only the screen you are looki
 
 ### Thumbstick
 
+![The Thumbstick screen: the 3D stick with its ring of lights, and the polar radar](resources/help/thumbstick.jpg)
+
 - **The 3D stick** tilts the way you push the knob.
 - **The ring of lights** points in the direction of the push. It is dark when the knob is at rest.
 - **Polar Radar** - the arrow shows the direction and how far the knob is pushed. Under it, **Azimuth** is the direction in degrees and **Range** is how far, in percent.
@@ -61,6 +69,8 @@ Choose a screen with the tabs above the demo area. Only the screen you are looki
 ### Sensor Diagnostics
 
 Use this screen to check that the sensor is healthy. The numbers are for engineers. You only need the coloured messages:
+
+![The top of the Sensor Diagnostics screen, before any measurement (simulation)](resources/help/diagnostics.png)
 
 - **Frame Health** - **Status clean** means all is well. Otherwise the message names the cause:
     - **ADC overflow** - the magnet signal is too strong for the sensor: choose the **1x** gain.
@@ -71,6 +81,8 @@ Use this screen to check that the sensor is healthy. The numbers are for enginee
 ## Signal & Calibration panel
 
 Open it with the **Signal & Calibration** button on the **Thumbstick** screen.
+
+![The Signal & Calibration panel with its default values](resources/help/calibration.png)
 
 - **Mode** (top right of the panel) - two ways for the sensor to measure the knob tilt. **1px mode** is the default.
 - **The six boxes**

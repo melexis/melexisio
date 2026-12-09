@@ -24,6 +24,27 @@ function escapeHtml(text) {
   return text.replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+// For attribute values (image src, alt, title): quotes too, so a caption with
+// a `"` cannot break out of the attribute.
+function escapeAttr(text) {
+  return escapeHtml(text).replace(/"/g, '&quot;');
+}
+
+// A picture on its own line: ![alt](path "optional caption"). The path is
+// relative to the .md file, which sits beside index.html and help.html, so it
+// resolves the same in the docked panel and in the pop-out window. The caption
+// is the title if given, otherwise the alt text. Clicking opens it full size.
+const IMAGE_LINE = /^!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"([^"]*)")?\s*\)$/;
+
+function renderImage(alt, src, title) {
+  const caption = title ?? alt;
+  return '<figure class="help-figure">' +
+    `<a href="${escapeAttr(src)}" target="_blank" rel="noopener" title="Open full size">` +
+    `<img src="${escapeAttr(src)}" alt="${escapeAttr(alt)}" loading="lazy" /></a>` +
+    (caption ? `<figcaption>${renderInline(caption)}</figcaption>` : '') +
+    '</figure>';
+}
+
 // Inline spans. Code spans are lifted out into placeholders first so that
 // `**` or `*` inside a code span is never read as emphasis.
 function renderInline(text) {
@@ -96,6 +117,16 @@ function renderMarkdown(markdown) {
       continue;
     }
 
+    const image = IMAGE_LINE.exec(line.trim());
+    if (image) {
+      // Indented under a list item, the picture belongs to that item and the
+      // list stays open; at the margin it is a block of its own.
+      flushParagraph();
+      if (!/^\s/.test(line)) closeLists();
+      html.push(renderImage(image[1], image[2], image[3]));
+      continue;
+    }
+
     if (!paragraph.length && /^(-{3,}|\*{3,})$/.test(line.trim())) {
       closeLists();
       html.push('<hr />');
@@ -152,6 +183,13 @@ function renderMarkdown(markdown) {
 
 // Fetches and renders the help into `body`. Resolves true once it rendered.
 async function loadHelp(body) {
+  // The offline copy carries the Markdown inline (../offline.js), with any
+  // "</script" escaped so it could not close the element early.
+  const inline = document.getElementById('help-source');
+  if (inline) {
+    body.innerHTML = renderMarkdown(inline.textContent.replace(/<\\\/script/gi, '</script').replace(/<\\!--/g, '<!--'));
+    return true;
+  }
   body.innerHTML = `<div class="help-loading">Loading ${HELP_SOURCE}&hellip;</div>`;
   try {
     const response = await fetch(HELP_SOURCE, { cache: 'no-cache' });

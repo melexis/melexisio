@@ -1,0 +1,1060 @@
+/* DVK90396 page styles. Look and layout follow ../mlx90396-voxdale/index.html
+   on top of the shared webdesign.css tokens. The images are served from the
+   voxdale folder rather than copied, so there is one copy of each. */
+
+/* Same sizing as the other Triaxis pages: on a desktop window the root font
+   follows the viewport (14-20 px) and the shell uses the full width. Unlike
+   them the page still scrolls: the NVRAM table and the forms need the room. */
+@media (min-width: 1024px) and (min-height: 640px) {
+  html { font-size: clamp(14px, calc(0.5vw + 0.5vh), 20px); }
+  html body { padding: var(--space-3) var(--space-4); }   /* html: wins over the base rules below */
+  html .page { width: 100%; }
+}
+
+body {
+  background-image: url('../mlx90396-voxdale/resources/background.jpg');
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.page {
+  width: min(1280px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.app-shell {
+  width: 100%;
+  background: var(--color-canvas);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-5);
+  box-shadow: var(--shadow-md);
+}
+
+.home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+  padding: 4px 10px 4px 6px;
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-muted);
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--duration-fast) var(--ease-out),
+              background var(--duration-fast) var(--ease-out);
+}
+.home-link svg { width: 14px; height: 14px; flex-shrink: 0; }
+.home-link:hover { color: var(--color-ink); background: var(--color-surface); }
+.home-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  border-bottom: 1.5px solid var(--color-border);
+  padding-bottom: var(--space-3);
+}
+.header-title { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.header-title h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.header-title small { font-size: var(--font-size-xs); color: var(--color-ink-muted); }
+/* Pre-cropped and resampled to 32 px high (resources/melexis-logo@1x..3x),
+   shown at exactly that size: scaling the 4096 px original down ~80x in the
+   browser is what made it blurry. */
+.header-logo {
+  height: 32px;
+  width: auto;
+  flex: none;
+  user-select: none;
+}
+.header-actions { display: flex; gap: var(--space-2); align-items: center; flex: none; }
+
+.header-status { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-top: 2px; }
+.status-text { font-size: var(--font-size-xs); color: var(--color-ink-muted); }
+
+/* Tabs */
+.view-tabs.ds-tabs__list {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-surface) 70%, var(--color-border));
+  width: 100%;
+  overflow-x: auto;
+}
+.view-tab-btn.ds-tabs__tab {
+  flex: 1;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  letter-spacing: var(--letter-spacing-tight);
+  cursor: pointer;
+  transition: all var(--duration-fast) var(--ease-out);
+  text-align: center;
+  white-space: nowrap;
+}
+.view-tab-btn.ds-tabs__tab:hover {
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-surface-raised) 40%, transparent);
+}
+.view-tab-btn.active {
+  background: var(--color-surface-raised);
+  color: var(--color-accent);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
+}
+.menus-toggle { flex: none; align-self: center; white-space: nowrap; }
+
+.tab-content { display: none; width: 100%; }
+.tab-content.active { display: block; }
+
+/* Magnet tab: the magnet picked decides the views (ui/magnet.js). */
+.magnet-view { display: none; }
+.magnet-view.active { display: block; }
+.magnet-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3); padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.magnet-bar__pick select { min-width: 0; max-width: 100%; }
+.magnet-bar [hidden], .angle-scale[hidden] { display: none !important; }
+.magnet-views {
+  display: inline-flex; gap: 2px; padding: 2px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-surface) 70%, var(--color-border));
+}
+.magnet-view-btn {
+  min-height: 2rem; padding: 0.3rem 0.9rem;
+  border: 0; border-radius: calc(var(--radius-sm) - 2px);
+  background: transparent; color: var(--color-ink-muted);
+  font-family: var(--font-display); font-size: var(--font-size-sm); font-weight: 600;
+  cursor: pointer; white-space: nowrap;
+}
+.magnet-view-btn:hover { color: var(--color-ink); }
+.magnet-view-btn.active { background: var(--color-surface-raised); color: var(--color-accent); box-shadow: var(--shadow-sm); }
+.magnet-view-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+@media (max-width: 560px) {
+  .magnet-bar__pick { flex: 1 1 100%; }
+  .magnet-bar__pick select { flex: 1; }
+}
+
+/* Cards */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.info-card {
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  padding: var(--space-4);
+  min-width: 0;
+}
+.info-card h3 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  color: var(--color-accent);
+}
+.info-card h3.sub { margin-top: var(--space-4); }
+.info-card p {
+  margin: 0 0 var(--space-3);
+  color: var(--color-ink-muted);
+  font-size: var(--font-size-xs);
+  line-height: 1.55;
+}
+
+.info-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-xs); }
+.info-table th,
+.info-table td {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+.info-table th { color: var(--color-ink-muted); font-weight: 600; width: 38%; }
+.info-table td {
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.state-chip {
+  display: inline-flex;
+  margin-top: var(--space-2);
+  padding: 4px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: var(--font-size-xs);
+}
+.state-chip--good { border-color: var(--color-success); color: var(--color-success); }
+.state-chip--warn { border-color: var(--color-warning, #eab308); color: var(--color-warning, #eab308); }
+.state-chip--bad  { border-color: var(--color-danger, #dc2626); color: var(--color-danger, #dc2626); }
+
+.tone-good { color: var(--color-success); }
+.tone-warn { color: var(--color-warning, #eab308); }
+.tone-bad  { color: var(--color-danger, #dc2626); }
+
+.button-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3); }
+.inline-field { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-3); align-items: end; }
+.field-row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.field-row .ds-field { width: 100%; }
+.ds-field > .ds-button { align-self: flex-start; }
+.field-row .button-row { margin-bottom: 0; }
+/* Compact fields inside cards, the size of the small buttons beside them
+   (the design system's ds-field--sm). */
+.info-card .ds-field__input,
+.connect-modal .ds-field__input {
+  min-height: 2.25rem;
+  padding: 0.4rem 0.7rem;
+  font-size: var(--font-size-sm);
+}
+.info-card > .ds-field,
+.connect-modal .ds-modal__body > .ds-field { margin-bottom: var(--space-3); }
+.field-note, .field-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--font-size-xs);
+  color: var(--color-ink-muted);
+  line-height: 1.5;
+}
+.check-inline { display: flex; align-items: flex-start; gap: var(--space-2); margin: var(--space-2) 0; max-width: none; position: relative; }
+.check-inline .ds-checkbox__control { width: 1rem; height: 1rem; margin-top: 0; }
+.check-inline .ds-checkbox__label {
+  font-family: var(--font-body);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  letter-spacing: normal;
+}
+.channel-grid input[type="checkbox"] { accent-color: var(--color-accent); }
+.check-stack { margin-bottom: var(--space-3); }
+.mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.short { width: 7rem; }
+.modal-field { width: 100%; margin-bottom: var(--space-3); }
+
+/* Serial terminal: a drawer at the bottom, not modal, beside the help panel
+   when both are open. The page gets bottom padding so nothing hides under it. */
+:root { --terminal-h: min(42vh, 26rem); }
+.terminal {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 890;
+  height: var(--terminal-h);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-canvas);
+  border-top: 1.5px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+}
+.terminal.hidden { display: none; }
+body.terminal-open { padding-bottom: calc(var(--terminal-h) + var(--space-4)); }
+@media (min-width: 1024px) {
+  body.help-open .terminal { right: var(--help-panel-w); }
+}
+.terminal__header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+.terminal__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--font-size-sm);
+  color: var(--color-accent);
+}
+.terminal__spacer { flex: 1; }
+.terminal__toggle { margin: 0; }
+.terminal__header .ds-modal__close { margin: 0; }
+.terminal__log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-code-bg);
+  color: var(--color-code-fg);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: var(--font-size-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.terminal__input {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  flex-wrap: wrap;
+}
+.terminal__prompt { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--color-accent); }
+.terminal__field {
+  flex: 1;
+  min-width: 12rem;
+  min-height: 2rem;
+  padding: 0.3rem 0.6rem;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  color: var(--color-ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: var(--font-size-sm);
+}
+.terminal__field:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.terminal__quick { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+/* A chip command button: the name, then its arguments in small muted type. */
+.term-cmd { white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.term-cmd__args { margin-left: 0.4em; font-size: 0.85em; font-weight: 400; color: var(--color-ink-muted); }
+.terminal__chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-2);
+  flex-wrap: wrap;
+}
+.terminal__chip-label {
+  font-family: var(--font-display);
+  font-size: var(--font-size-xs);
+  color: var(--color-ink-muted);
+  min-width: 4.5rem;
+}
+/* The NVRAM tab's key (ui/nvram.js), kept in the terminal's MLX90396 row. */
+.terminal__key[hidden] { display: none; }
+.terminal__key {
+  flex: none;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3);
+  margin: 0 var(--space-4) var(--space-2); padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border); border-left: 3px solid var(--color-warning, #eab308); border-radius: var(--radius-sm);
+}
+.terminal__key .angle-scale { gap: 4px; }
+.nv-key-inp { width: 8em !important; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.terminal__key .field-note { flex: 1 1 18rem; margin: 0; }
+#nv-key.is-on { border-color: var(--color-warning, #eab308); color: var(--color-ink); }
+/* Command builder (ui/builder.js): the arguments of one chip command as
+   fields, the line it makes and the bytes on the bus. */
+.terminal__builder[hidden] { display: none; }
+.terminal__builder {
+  flex: none;
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3);
+  margin: 0 var(--space-4) var(--space-2); padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border); border-left: 3px solid var(--color-accent); border-radius: var(--radius-sm);
+}
+.terminal__builder-name { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--color-accent); min-width: 3em; }
+.terminal__builder-fields { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.terminal__builder-out { display: flex; flex-direction: column; gap: 2px; margin-left: auto; min-width: 0; }
+.terminal__builder-line { font-size: var(--font-size-sm); color: var(--color-ink); }
+.terminal__builder-preview { font-size: var(--font-size-xs); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+.terminal__builder-preview--bad { color: var(--color-warning, #eab308); }
+.terminal__builder .ds-field__input { width: auto; padding-top: 2px; padding-bottom: 2px; min-height: 0; height: auto; font-size: var(--font-size-sm); }
+.terminal__builder .tb-reg { max-width: 22rem; }
+.terminal__builder .tb-val { width: 7em; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.tb-channels { display: flex; flex-wrap: wrap; gap: 2px 4px; max-width: 40rem; }
+.tb-keys { display: inline-flex; align-items: center; gap: 4px; }
+.tb-ch { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border: 1px solid var(--color-border); border-radius: 4px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--font-size-xs); cursor: pointer; }
+.tb-ch:has(input:checked) { border-color: var(--color-accent); background: color-mix(in srgb, var(--color-accent) 18%, transparent); }
+
+.log-rx { color: var(--color-ink-muted); }
+.log-tx { color: var(--color-accent); }
+.log-chip { color: #b9c7d3; white-space: pre; }
+.log-okprompt { color: var(--color-success); }
+.log-warn { color: var(--color-warning, #eab308); }
+.log-badprompt { color: var(--color-danger); }
+
+/* Connection window: the narrow setup form before connecting, the wide card
+   view after. Scrolls inside itself on a short screen. */
+/* Header and footer stay put; only the cards scroll, so Disconnect and Close
+   are always in reach when the cards stack on a narrow screen. */
+.connect-modal {
+  max-height: calc(100vh - 2 * var(--space-4));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.connect-modal > .ds-modal__header,
+.connect-modal > .ds-modal__footer { flex: none; }
+.connect-modal > .ds-modal__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 calc(-1 * var(--space-5));
+  padding: 0 var(--space-5);
+}
+.connect-modal > .ds-modal__footer {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-3);
+}
+.connect-modal.is-live { width: min(100%, 64rem); }
+.connect-modal .ds-modal__header .state-chip { margin-top: var(--space-2); }
+.connect-modal .card-grid { gap: var(--space-3); }
+.connect-modal .info-card { padding: var(--space-3) var(--space-4); }
+.connect-modal .ds-modal__footer .ds-button--full { width: 100%; }
+
+.connect-error {
+  margin-top: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-danger, #dc2626);
+  border-radius: var(--radius-sm);
+  color: var(--color-danger, #dc2626);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.hidden { display: none !important; }
+/* The offline copy (offline.js) has no site around it: no home page, no
+   help.html for the pop-out, no files to build another copy from. */
+html[data-offline] .online-only { display: none !important; }
+
+/* Disabled look for controls that need a chip or a bus */
+button:disabled, select:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* I²C scan */
+.scan-result { display: flex; flex-direction: column; gap: 6px; font-size: var(--font-size-xs); }
+.scan-hit {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  padding: 6px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.ds-progress { margin-bottom: var(--space-3); }
+
+/* Measurement */
+.measure-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-rows: auto 1fr;   /* spare height goes to the plot, not the readings */
+  gap: var(--space-4);
+}
+/* Command (settings, then channels beside the diagnostic LEDs) on the left;
+   readings and the plot stacked on the right. */
+.measure-layout > .info-card:first-child { grid-row: span 2; }
+/* The plot card takes the spare height, so both sides end level (the plot
+   grows a little instead of leaving a gap under it). */
+#plot-card { grid-column: 2; display: flex; flex-direction: column; }
+#plot-card .plot-wrap { flex: 1 1 18rem; min-height: 18rem; height: auto; }
+@media (min-width: 901px) and (max-width: 1200px) {
+  .measure-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+/* The help panel takes the right third: give the command card the room. */
+@media (min-width: 901px) and (max-width: 1600px) {
+  body.help-open .measure-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  body.help-open .measure-layout > .info-card:first-child { grid-row: auto; }
+  body.help-open #plot-card { grid-column: auto; }
+}
+.measure-layout > .wide-card { grid-column: 1 / -1; }
+
+/* Raw data plot (REQT-9) */
+.plot-controls { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); margin-bottom: var(--space-2); }
+.plot-controls .ds-field { margin-bottom: 0; min-width: 9rem; }
+.plot-controls .button-row { margin-bottom: 0; }
+.plot-legend { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-2); }
+.plot-legend__item {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 2rem; padding: 2px var(--space-2);
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  background: var(--color-surface-raised); color: var(--color-ink);
+  font: inherit; font-size: var(--font-size-xs); cursor: pointer;
+}
+.plot-legend__item[aria-pressed="false"] { opacity: 0.45; }
+.plot-legend__item[aria-pressed="false"] .plot-legend__swatch { background: transparent !important; outline: 2px solid var(--color-border); }
+.plot-legend__swatch { width: 12px; height: 4px; border-radius: 2px; flex: none; }
+.plot-legend__value { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--color-ink-muted); min-width: 3.5em; text-align: right; }
+.plot-wrap { position: relative; height: 18rem; border: 1px solid var(--color-border); border-radius: var(--radius-sm); overflow: hidden; }
+.plot-wrap canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.plot-tip {
+  position: absolute; pointer-events: none; min-width: 8rem;
+  padding: var(--space-2); border-radius: var(--radius-sm);
+  background: rgba(10, 22, 34, 0.94); border: 1px solid rgba(255, 255, 255, 0.15);
+  font-size: var(--font-size-xs); color: #e8eef2;
+}
+.plot-tip__head { color: #9fb3c1; margin-bottom: 4px; }
+.plot-tip div { display: flex; align-items: center; gap: 6px; }
+.plot-tip i { width: 10px; height: 3px; border-radius: 2px; flex: none; }
+.plot-tip b { margin-left: auto; padding-left: var(--space-3); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
+/* Command card: one row of settings, one of toggles and buttons, then the
+   channels and the diagnostics side by side (stacked when the card is narrow). */
+.command-card .field-row--3 { margin-bottom: var(--space-2); }
+.command-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.command-row .ds-checkbox { margin: 0; }
+.command-row .button-row { margin: 0 0 0 auto; }
+.command-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0 var(--space-4);
+  align-items: start;
+}
+.command-split .channel-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.preset-row { margin-top: var(--space-2); }
+
+/* Angle formulas, at the foot of the Command card, for the magnet picked
+   (ui/magnet.js): Legacy and SFI side by side; for the joystick only the SFI
+   formula picked is shown. Colour marks only the column
+   edge; the text stays in ink. Definitions are in the tooltips and the help. */
+.formula-block { container-type: inline-size; margin-top: var(--space-1); padding-top: var(--space-1); border-top: 1px solid var(--color-border); }
+.formula-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); margin-bottom: 2px; }
+.formula-block h3.sub { margin: 0; }
+.formula-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-2) var(--space-4);
+  align-items: start;
+}
+.formula-col { padding-left: var(--space-2); border-left: 3px solid var(--formula-edge); }
+/* Blue / orange, the same as on the Angles tab (a red / green pair is lost
+   to the commonest colour blindness). */
+.formula-col--legacy { --formula-edge: #3987e5; }
+.formula-col--sfi { --formula-edge: #d95926; }
+.formula-col h4 { margin: 0; font-size: var(--font-size-xs); font-weight: 700; color: var(--color-ink); }
+.formula-eq {
+  display: grid; padding: 0 2px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: var(--font-size-xs);
+  line-height: 1.3; color: var(--color-ink);
+}
+.formula-eq[hidden] { display: none; }
+.formula-eq > span { overflow-wrap: anywhere; }
+.formula-eq sub { font-size: 0.75em; line-height: 0; }
+/* Stacked (a narrow card): each label beside its equations, not above them,
+   so the block stays short enough to keep both sides level without a scroll. */
+@container (max-width: 49.9rem) {
+  .formula-col { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); align-items: start; }
+  .formula-col h4 { grid-column: 1; grid-row: 1; line-height: 1.3; }
+  .formula-col .formula-eq,
+  .formula-col > [data-magnet-eq] { grid-column: 2; grid-row: 1; }
+  /* The SFI head (label + Normal / Enhanced) opens up: the label stays in the
+     label column, the switch goes under the equations it changes. */
+  .formula-col > .formula-col__head { display: contents; }   /* beats the flex rule further down */
+  .formula-col .seg { grid-column: 2; grid-row: 2; justify-self: start; margin-top: 4px; }
+}
+
+/* Segmented Normal / Enhanced switch: native radios, styled as one control. */
+.seg { display: inline-flex; align-items: center; gap: 0; font-size: var(--font-size-xs); }
+.seg__label { margin-right: var(--space-2); color: var(--color-ink-muted); font-weight: 700; }
+.seg__opt { position: relative; cursor: pointer; }
+.seg__opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg__opt span {
+  display: inline-block; padding: 2px 10px; min-height: 22px; line-height: 18px;
+  border: 1px solid var(--color-border); color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-surface) 50%, transparent);
+}
+.seg__opt:first-of-type span { border-radius: 4px 0 0 4px; }
+.seg__opt:last-of-type span { border-radius: 0 4px 4px 0; margin-left: -1px; }
+.seg__opt input:checked + span { background: color-mix(in srgb, #10b981 28%, transparent); border-color: #10b981; font-weight: 700; position: relative; }
+.seg__opt input:focus-visible + span { outline: 2px solid var(--color-accent); outline-offset: 1px; position: relative; z-index: 1; }
+.seg__opt:hover input:not(:checked) + span { background: color-mix(in srgb, var(--color-surface) 80%, transparent); }
+
+/* The magnet picker (ui/magnet.js), in the formula head and the Angles bar. */
+.formula-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
+.formula-col__head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--space-2); }
+/* Side by side, both column heads are as tall as the switch, so the two
+   sides' equations start on the same line. */
+.formula-col > h4, .formula-col__head { min-height: 24px; }
+.formula-col > h4 { display: flex; align-items: center; }
+.formula-pick .ds-field__input { max-width: 100%; }
+.formula-note { margin: 2px 0 0; font-size: var(--font-size-xs); }
+[data-plane-wrap][hidden], .seg[hidden], .angle-push-set[hidden], .angle-scale[hidden], .angle-nums > div[hidden] { display: none; }
+.angle-push-set { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.angle-push-set .angle-scale { gap: 4px; }
+.ang-push-inp { width: 5.5em !important; padding-left: 6px !important; padding-right: 2px !important; }
+.angle-card[data-state="pushed"] .angle-state { color: var(--color-ink); font-weight: 700; }
+.angle-card[data-state="pushed"] .angle-nums > div { border-color: var(--angle-edge); }
+/* A tab made for another magnet than the one picked. The Position tab works
+   with the slider only: with another magnet it shows the note alone. */
+.magnet-note[hidden] { display: none; }
+#tab-position.is-off > :not(#pos-magnet-note) { display: none; }
+.magnet-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2); padding: 4px var(--space-3);
+  border: 1px solid var(--color-border); border-left: 3px solid var(--color-warning, #eab308); border-radius: 4px;
+  font-size: var(--font-size-sm); color: var(--color-ink);
+}
+
+/* Diagnostic array (REQT-8) */
+.diag-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.diag-head h3.sub { margin-bottom: var(--space-2); }
+.diag-auto { margin: 0 0 var(--space-1); }
+.diag-title { margin: var(--space-2) 0 var(--space-1); font-size: var(--font-size-xs); color: var(--color-ink-muted); font-weight: 700; }
+.diag-array { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px var(--space-2); }
+.diag-details summary { cursor: pointer; font-size: var(--font-size-xs); color: var(--color-ink); }
+.diag-details[open] summary { margin-bottom: var(--space-1); }
+.diag-led {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  font-size: var(--font-size-xs); color: var(--color-ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.diag-led i { width: 10px; height: 10px; border-radius: 50%; flex: none; background: #1d2a33; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
+.diag-led b { margin-left: auto; font-weight: 400; }
+.diag-led--warn.is-on i { background: #eda100; box-shadow: 0 0 6px #eda100; }
+.diag-led--error.is-on i { background: #e66767; box-shadow: 0 0 6px #e66767; }
+.diag-log { font-size: var(--font-size-xs); color: var(--color-ink-muted); max-height: 9rem; overflow-y: auto; }
+/* Position tab: run bar, (calibration panel), number | slide, plot. */
+.pos-bar__selects { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.pos-bar .status-text { flex: 1 1 16rem; text-align: right; }
+#pos-calib.is-on { border-color: var(--color-accent); color: var(--color-accent); }
+.pos-calib h3 { margin: 0 0 var(--space-2); }
+.pos-steps {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-3) var(--space-4); margin: 0 0 var(--space-2); padding-left: 1.2rem;
+}
+.pos-steps li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); font-size: var(--font-size-sm); }
+.pos-steps li::marker { color: var(--color-accent); font-weight: 700; }
+.pos-steps .button-row { margin: 0; }
+.pos-extra summary { cursor: pointer; font-size: var(--font-size-sm); color: var(--color-accent); margin-bottom: var(--space-2); }
+.pos-extra__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-2); }
+/* Same height sharing as the Angles tab, so it fits a 900 px laptop. */
+.pos-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+  grid-auto-rows: minmax(clamp(12rem, calc((100vh - 29rem) * 0.45), 24rem), auto);
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.pos-num-card { display: flex; flex-direction: column; gap: var(--space-2); }
+.pos-num-card h3 { margin: 0; }
+.pos-big { flex: 1; display: flex; align-items: center; }
+.pos-big b {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums; font-weight: 600; line-height: 1.1; white-space: nowrap;
+  font-size: clamp(1.8rem, 1rem + 2.2vw, 3.4rem); color: var(--color-ink);
+}
+.pos-num-card[data-state="clipped"] .angle-state,
+.pos-num-card[data-state="outside"] .angle-state { color: var(--color-warning, #eab308); }
+.pos-num-card[data-state="clipped"] .pos-big b { color: var(--color-ink-muted); }
+.pos-track-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); }
+.pos-track { flex: 1 1 0; min-height: 9rem; width: 100%; display: block; border-radius: var(--radius-sm); }
+.pos-mark { display: inline-block; flex: none; width: 14px; height: 9px; }
+.pos-mark--magnet { background: #3987e5; }
+.pos-mark--table { width: 9px; height: 9px; border: 2px solid #3987e5; transform: rotate(45deg); }
+.pos-mark--chip { width: 9px; height: 9px; background: #94a3b8; }
+#pos-plot-card .plot-wrap { height: clamp(10rem, calc((100vh - 29rem) * 0.55), 26rem); }
+#pos-plot-card .field-note { margin: var(--space-1) 0 0; }
+.pos-table-scroll { max-height: 14rem; margin-bottom: var(--space-2); }
+.pos-table td:nth-child(-n+6) { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.pos-table td:last-child { text-align: right; }
+.nv-table.pos-table td.empty { font-family: inherit; text-align: left; color: var(--color-ink-muted); white-space: normal; }
+.channel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px var(--space-2);
+  font-size: var(--font-size-xs);
+}
+.channel-grid .group-label {
+  grid-column: 1 / -1;
+  margin-top: var(--space-2);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+}
+.channel-grid label { display: flex; align-items: center; gap: 6px; color: var(--color-ink); cursor: pointer; }
+
+.readings { display: flex; flex-direction: column; gap: var(--space-2); min-height: 4rem; }
+.reading {
+  display: grid;
+  grid-template-columns: 3.5rem minmax(0, 1fr) 8.5rem;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--font-size-xs);
+}
+.reading__name { font-weight: 700; color: var(--color-ink-muted); }
+.reading__track {
+  position: relative; height: 10px;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.reading__zero { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--color-border); }
+.reading__fill { position: absolute; top: 0; bottom: 0; background: var(--color-accent); }
+.reading--y .reading__fill { background: #3E8EA6; }
+.reading--z .reading__fill { background: #8F7FD6; }
+.reading--supply .reading__fill { background: var(--color-warning, #eab308); }
+.reading__fill.is-clipped { background: var(--color-danger, #dc2626); }
+.reading__value {
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-sm);
+}
+.meas-extras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.meas-extras > div {
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+.meas-extras span { display: block; color: var(--color-ink-muted); font-size: var(--font-size-xs); }
+.meas-extras b {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: var(--font-size-sm);
+  color: var(--color-accent);
+  overflow-wrap: anywhere;
+}
+
+/* NVRAM */
+.nvram-toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; }
+/* Export: one button, a menu picks the format (design-system .ds-menu). */
+.ds-menu__panel[hidden] { display: none; }
+/* Highlight in ink, not the design system's accent-pressed: that is about 2.3:1 on accent-soft in the dark theme. */
+.export-menu .ds-menu__item:hover:not(:disabled),
+.export-menu .ds-menu__item:focus-visible { outline: none; background: var(--color-accent-soft); color: var(--color-ink); }
+.export-menu .ds-button { gap: var(--space-1); }
+.export-menu .ds-menu__chevron { width: 0.9rem; height: 0.9rem; color: currentColor; }
+.export-menu .ds-menu__panel { min-width: 17rem; max-width: calc(100vw - 1rem); }
+.menu-item__text { display: grid; gap: 0.1rem; }
+.menu-item__text small { color: var(--color-ink-muted); font-size: var(--font-size-xs, 0.75rem); font-weight: 400; }
+.nv-filter { width: min(260px, 100%); }
+.table-scroll {
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  margin-bottom: var(--space-4);
+}
+.nv-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-xs); }
+.nv-table th, .nv-table td { padding: 5px 8px; border-bottom: 1px solid var(--color-border); text-align: left; white-space: nowrap; }
+.nv-table thead th {
+  position: sticky; top: 0; z-index: 1;
+  background: var(--color-surface-raised);
+  color: var(--color-ink-muted);
+  font-weight: 600;
+}
+.nv-table td:nth-child(1), .nv-table td:nth-child(5), .nv-table td:nth-child(6), .nv-table td:nth-child(7) {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* NVRAM register table (REQT-3, bit map REQT-3.3): one tbody per register.
+   Its first row carries address, word and the 16 bits (rowspan); one compact
+   row per field. Values and words are inputs styled as plain cells. */
+.nv-help { margin-top: 0; }
+.nv-key { white-space: nowrap; margin-left: var(--space-2); padding-left: 10px; border-left: 3px solid var(--color-warning, #eab308); }
+.nv-scroll { max-height: 70vh; }
+/* Sizes grow with the screen: as on a laptop at 1440 px and below, larger
+   text, LEDs and spacing on a wide monitor, so the columns spread over the
+   whole width instead of bunching on the left. */
+.nv-grid {
+  --nv-fs: clamp(12px, 0.35rem + 0.42vw, 15px);
+  --nv-led: clamp(11px, 0.6vw + 2px, 16px);
+  --nv-px: clamp(6px, 0.55vw, 14px);
+  width: 100%; min-width: 48rem; font-size: var(--nv-fs); font-variant-numeric: tabular-nums;
+}
+.nv-grid th, .nv-grid td { padding: 0 var(--nv-px); border-bottom: 0; vertical-align: middle; line-height: 1.35; }
+.nv-grid thead th { padding: 4px var(--nv-px); border-bottom: 1px solid var(--color-border); z-index: 2; }
+.nv-grid thead th.nv-bitcol { padding-top: 2px; padding-bottom: 2px; }
+.nv-grid tbody td, .nv-grid tbody th { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.nv-grid tbody.nv-reg { border-top: 1px solid var(--color-border); }
+.nv-grid tbody.nv-reg:nth-of-type(even) { background: color-mix(in srgb, var(--color-surface-raised) 45%, transparent); }
+.nv-grid tbody.nv-reg > tr:first-child > * { padding-top: 3px; }
+.nv-grid tbody.nv-reg > tr:last-child > * { padding-bottom: 3px; }
+.nv-grid tbody tr:has(> td:not([rowspan]):hover) > td:not([rowspan]) { background: color-mix(in srgb, var(--color-accent) 10%, transparent); }
+.nv-grid .nv-addr {
+  position: relative; vertical-align: top; font-weight: 600; color: var(--color-ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.nv-grid .nv-word, .nv-grid td.nv-bitcol { vertical-align: top; }
+.nv-grid td.nv-bitcol .nv-leds { height: max(22px, 1.55em); }
+.nv-grid .nv-word > span { display: block; }
+.nv-grid .nv-range { color: var(--color-ink-muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; text-align: right; }
+.nv-grid .nv-name { width: 20%; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.nv-grid .nv-value { width: 14%; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.nv-grid .nv-value > span, .nv-grid .nv-word > span { display: inline-block; min-width: 5.2em; padding: 0 4px; }
+/* The description wraps rather than being cut off; below 1000 px there is
+   no room for it, and the row's tooltip carries it instead. */
+.nv-grid tbody td.nv-desc { width: 40%; white-space: normal; color: var(--color-ink-muted); font-family: inherit; }
+@media (max-width: 1000px) {
+  .nv-grid thead th:last-child, .nv-grid td.nv-desc { display: none; }
+  .nv-grid { min-width: 44rem; }
+}
+.nv-hex { display: inline-block; min-width: 3.4em; margin-left: 4px; color: var(--color-ink-muted); font-size: inherit; }
+
+/* Inputs that read as cells until hovered or focused. */
+.nv-edit {
+  width: 5.6em; height: 1.55em; line-height: 1.55em; padding: 0 4px; margin: 0;
+  font: inherit; font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: var(--color-ink); background: transparent;
+  border: 1px solid transparent; border-radius: 3px;
+}
+.nv-edit:not(:disabled):hover { border-color: var(--color-border); background: color-mix(in srgb, var(--color-surface) 60%, transparent); }
+.nv-edit:focus { outline: none; border-color: var(--color-accent); background: var(--color-surface); }
+.nv-edit:focus-visible { box-shadow: 0 0 0 1px var(--color-accent); }
+.nv-edit:disabled { color: var(--color-ink); cursor: default; }
+.nv-edit::placeholder { color: var(--color-ink-muted); opacity: 1; }
+.nv-edit[aria-invalid="true"] { border-color: var(--color-danger, #dc2626); background: color-mix(in srgb, var(--color-danger, #dc2626) 14%, transparent); }
+
+/* The 16 bits, bit 15 left; a gap every nibble, the fields told apart by
+   two ring colours, unused bits dashed. */
+.nv-leds { display: inline-flex; align-items: center; gap: calc(var(--nv-led) * 0.22); vertical-align: middle; }
+.nv-leds--scale > b { width: var(--nv-led); text-align: center; font-weight: 400; font-size: calc(var(--nv-led) * 0.78); color: var(--color-ink-muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.nv-leds > .nibble { margin-left: calc(var(--nv-led) * 0.5); }
+/* Each bit is a box at least 22 px tall (an easier click target) with the
+   LED drawn centred in it by ::before; the states style the LED. */
+.nv-bit {
+  position: relative; display: block; flex: none;
+  width: var(--nv-led); height: max(22px, var(--nv-led)); padding: 0; margin: 0;
+  border: 0; background: none; color: inherit;
+}
+.nv-bit::before {
+  content: ''; position: absolute; left: 0; top: 50%;
+  width: var(--nv-led); height: var(--nv-led); transform: translateY(-50%); border-radius: 50%;
+  background: #12202a; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22);
+}
+.nv-bit.f-odd::before { box-shadow: inset 0 0 0 1px rgba(122, 200, 255, 0.5); }
+.nv-bit.is-unused::before { background: transparent; box-shadow: none; outline: 1px dashed rgba(255,255,255,0.18); outline-offset: -1px; }
+.nv-bit.is-1::before { background: var(--color-accent); box-shadow: 0 0 4px var(--color-accent); }
+.nv-bit.is-hl::before { outline: 2px solid var(--color-ink); outline-offset: 1px; }
+button.nv-bit:not(:disabled):not([aria-disabled="true"]) { cursor: pointer; }
+button.nv-bit:not(:disabled):not([aria-disabled="true"]):hover::before { transform: translateY(-50%) scale(1.25); }
+button.nv-bit:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.nv-reg.is-ro .nv-bit.is-1::before { background: #9fb3c1; box-shadow: none; }
+.nv-reg.is-unread .nv-bit:not(.is-unused)::before { background: transparent; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
+
+/* Register states. */
+.nv-reg.is-ro td, .nv-reg.is-ro .nv-addr { color: var(--color-ink-muted); }
+.nv-reg.is-bad .nv-word > * { color: var(--color-danger, #dc2626); }
+.nv-reg.is-edited .nv-addr { box-shadow: inset 3px 0 0 var(--color-warning, #eab308); }
+.nv-reg.is-writing { opacity: 0.6; }
+
+/* Calibration */
+.calib-bar {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: var(--space-2); margin-bottom: var(--space-3);
+}
+.calib-bar .button-row { margin-bottom: 0; }
+.cal-panel { border-color: var(--color-accent); margin-bottom: var(--space-4); }
+.cal-panel__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-3); }
+.cal-panel__head h3 { margin: 0; }
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.k-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.formula { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; margin-top: var(--space-3) !important; }
+.cal-grid .button-row { margin-bottom: var(--space-2); }
+.ds-button[aria-pressed="true"] { border-color: var(--color-accent); color: var(--color-accent); }
+
+.radar-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.radar-card {
+  position: relative;
+  background: var(--color-surface);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.radar-card--std { border-top: 3px solid #ef4444; }
+.radar-card--sfi { border-top: 3px solid #10b981; }
+.radar-badge { align-self: flex-start; }
+.radar-values {
+  display: grid;
+  /* Four across when there is room, two when the card is narrow. */
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.radar-values span {
+  display: flex; flex-direction: column;
+  padding: 4px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+.radar-values i { font-style: normal; font-size: var(--font-size-xs); color: var(--color-ink-muted); }
+.radar-values b { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; font-size: var(--font-size-sm); }
+.radar-canvas { width: 100%; max-width: 380px; aspect-ratio: 1; display: block; }
+/* Numbers never break mid-value; a narrow screen scrolls the table instead. */
+.table-x { overflow-x: auto; }
+.signal-table th, .signal-table td { text-align: right; width: auto; white-space: nowrap; padding-left: var(--space-3); }
+.signal-table tr > th:first-child { padding-left: 0; }
+.radar-values b { white-space: nowrap; }
+.signal-table thead th { text-align: right; }
+.signal-table tr > th:first-child { text-align: left; }
+
+/* Angles tab: Legacy numbers | pad | SFI numbers, the plot below. */
+/* The row and the plot share the screen height (about 25rem goes to the
+   header, the run bar and the card chrome), so the tab fits without a page
+   scroll on a 900 px high laptop. */
+.angles-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-auto-rows: minmax(clamp(17rem, calc((100vh - 29rem) * 0.55), 32rem), auto);
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.angle-card {
+  display: flex; flex-direction: column; gap: var(--space-3);
+  border-top: 3px solid var(--angle-edge);
+}
+.angle-card--legacy { --angle-edge: #3987e5; }
+.angle-card--sfi { --angle-edge: #d95926; }
+.angle-card h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.angle-card h3 small { font-weight: 400; color: var(--color-ink-muted); }
+.angle-nums { display: grid; gap: var(--space-2); flex: 1; grid-auto-rows: 1fr; }
+.angle-nums > div {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+}
+.angle-nums span { color: var(--color-ink-muted); font-size: var(--font-size-sm); white-space: nowrap; }
+.angle-nums small { font-size: var(--font-size-xs); }
+.angle-nums b {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.5rem, 0.9rem + 1.5vw, 2.6rem);
+  font-weight: 600; line-height: 1.1; white-space: nowrap; color: var(--color-ink);
+}
+.info-card .angle-sub {
+  display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3);
+  margin: 0; font-size: var(--font-size-sm);
+}
+.angle-sub b { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-variant-numeric: tabular-nums; font-weight: 500; color: var(--color-ink); white-space: nowrap; }
+.info-card .angle-state { margin: 0; min-height: 1.5em; font-size: var(--font-size-sm); }
+.angle-card[data-state="none"] .angle-nums b { color: var(--color-ink-muted); }
+.angle-card[data-state="clipped"] .angle-state { color: var(--color-warning, #eab308); }
+.angle-card[data-state="clipped"] .angle-nums > div { border-color: var(--color-warning, #eab308); }
+/* The identity mark: a circle for Legacy, a square for SFI, as on the pad. */
+.angle-mark { display: inline-block; width: 11px; height: 11px; flex: none; vertical-align: -1px; }
+.angle-mark--legacy { background: #3987e5; border-radius: 50%; }
+.angle-mark--sfi { background: #d95926; border-radius: 1px; }
+.angle-pad-card { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-3); }
+/* The canvas takes the card's spare height; the pad is drawn in the
+   largest circle that fits (ui/angles.js). */
+.angle-pad-body { flex: 1 1 0; min-height: 12rem; width: 100%; display: flex; align-items: stretch; gap: var(--space-2); }
+.angle-pad { flex: 1 1 0; min-width: 0; min-height: 0; display: block; }
+/* The push gauge beside the pad (magnets with a push): one column per side,
+   filled from the bottom; the line is the push threshold, at 2/3 of the
+   height, so the bar shows a push going past it. Dark, like the pad. */
+.push-gauge { flex: none; width: 3rem; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; padding: 9px 0; }
+.push-gauge[hidden], #pos-models[hidden], .angle-sub > span[hidden] { display: none; }
+.push-gauge__bar {
+  position: relative; flex: 0 1 10rem; min-height: 4rem; width: 28px;
+  display: flex; gap: 2px; padding: 2px;
+  background: #030816; border: 1px solid #1e293b; border-radius: var(--radius-sm);
+}
+.push-gauge__col { position: relative; flex: 1; }
+.push-gauge__fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-radius: 2px 2px 0 0; }
+.push-gauge__fill--legacy { background: #3987e5; }
+.push-gauge__fill--sfi { background: #d95926; }
+.push-gauge__line { position: absolute; left: -4px; right: -4px; bottom: calc(2px + (100% - 4px) * 2 / 3); height: 2px; background: #9fb3c1; }
+.push-gauge__label { font-size: var(--font-size-xs); color: var(--color-ink-muted); }
+.push-gauge[data-pushed="true"] .push-gauge__bar { border-color: #e2e8f0; box-shadow: 0 0 0 1px #e2e8f0; }
+.push-gauge[data-pushed="true"] .push-gauge__label { color: var(--color-ink); font-weight: 700; }
+.angle-pad__legend {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-1) var(--space-4);
+  font-size: var(--font-size-sm); color: var(--color-ink);
+}
+.angle-pad__legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.angle-pad__legend .field-note { color: var(--color-ink-muted); font-size: var(--font-size-xs); }
+.angle-scale { display: inline-flex; align-items: center; gap: 6px; color: var(--color-ink-muted); font-size: var(--font-size-xs); }
+.angle-scale .ds-field__input { width: auto; padding-top: 2px; padding-bottom: 2px; min-height: 0; height: auto; font-size: var(--font-size-sm); }
+.ang-plot-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-2); }
+.ang-plot-head h3 { margin: 0; }
+.ang-plot-head .plot-legend { margin: 0; }
+.ang-plot-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-left: auto; }
+.ang-plot-tools .check-inline { margin: 0; }
+#ang-plot-card .plot-wrap { height: clamp(11rem, calc((100vh - 29rem) * 0.45), 26rem); }
+#ang-plot-card .field-note { margin: var(--space-1) 0 0; }
+
+/* Hide menus */
+body.menus-hidden .home-link,
+body.menus-hidden .header-row { display: none; }
+
+@media (max-width: 900px) {
+  .card-grid, .measure-layout, .pos-row, .radar-row { grid-template-columns: 1fr; }
+  .pos-row { grid-auto-rows: auto; }
+  .pos-track { flex: none; height: 10rem; }
+  .meas-extras { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .measure-layout { grid-template-rows: none; }
+  .measure-layout > .info-card:first-child { grid-row: auto; }
+  #plot-card { grid-column: auto; }
+  /* Pad first, then the two number cards side by side. */
+  .angles-row { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+  .angle-pad-card { grid-column: 1 / -1; order: -1; }
+  .angle-pad-body { flex: none; max-width: calc(420px + 3rem); }
+  .angle-pad { aspect-ratio: 1; }
+}
+@media (max-width: 560px) {
+  .angles-row { grid-template-columns: 1fr; }
+}
+/* The help panel takes about a third of the width: stack the Angles row as
+   on a narrow screen, so the big numbers keep their room. */
+@media (min-width: 901px) and (max-width: 1360px) {
+  body.help-open .angles-row { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+  body.help-open .angle-pad-card { grid-column: 1 / -1; order: -1; }
+  body.help-open .angle-pad-body { flex: none; max-width: calc(420px + 3rem); }
+  body.help-open .angle-pad { aspect-ratio: 1; }
+}
+@media (max-width: 640px) {
+  body { padding: var(--space-2); }
+  .app-shell { padding: var(--space-3); }
+  .header-row { flex-direction: column; align-items: flex-start; }
+  .header-actions { flex-wrap: wrap; flex: initial; max-width: 100%; }
+  .header-logo { display: none; }
+  .field-row { grid-template-columns: 1fr; }
+  .radar-values { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .reading { grid-template-columns: 3rem minmax(0, 1fr) 6.5rem; }
+  /* The chip buttons stay one row that scrolls sideways, so the log keeps
+     its height on a phone. */
+  .terminal__chip { flex-wrap: nowrap; overflow-x: auto; padding-bottom: var(--space-1); }
+  .terminal__chip #term-chip-cmds { flex-wrap: nowrap; }
+  .terminal__chip > * { flex: none; }
+  .terminal__chip-label { min-width: 0; }
+}
+

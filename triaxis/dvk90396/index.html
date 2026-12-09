@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DVK90396</title>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+
+  <link rel="stylesheet" href="webdesign.css" />
+  <link rel="stylesheet" href="help.css" />
+  <link rel="stylesheet" href="dvk.css" />
+</head>
+<body>
+  <div class="page">
+    <a class="home-link online-only" href="../index.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 12H5M12 19l-7-7 7-7"/>
+      </svg>
+      Triaxis
+    </a>
+
+  <main class="app-shell">
+
+    <div class="header-row">
+      <div class="header-title">
+        <img class="header-logo" src="resources/melexis-logo@1x.png" srcset="resources/melexis-logo@1x.png 1x, resources/melexis-logo@2x.png 2x, resources/melexis-logo@3x.png 3x" width="82" height="32" alt="Melexis" draggable="false" />
+        <div>
+          <h2>DVK90396 &middot; MLX90396 Development Kit</h2>
+          <div class="header-status">
+            <span class="status-text" id="status-mode-txt">Not connected</span>
+            <span id="activity-badge" class="ds-badge ds-badge--sm hidden"></span>
+          </div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button id="btn-connect" class="ds-button ds-button--primary ds-button--md">Connect USB</button>
+        <button id="btn-open-help" class="ds-button ds-button--secondary ds-button--md" aria-controls="help-panel" aria-expanded="false">Help</button>
+      </div>
+    </div>
+
+    <div class="view-tabs ds-tabs__list" role="tablist">
+      <button class="view-tab-btn ds-tabs__tab active" data-tab="tab-measure" role="tab">Measurement</button>
+      <button class="view-tab-btn ds-tabs__tab" data-tab="tab-nvram" role="tab">NVRAM</button>
+      <button class="view-tab-btn ds-tabs__tab" data-tab="tab-magnet" role="tab" title="Pick the magnet on the DVK; it decides the views: Joystick, Position, Angle">Magnet</button>
+      <button id="btn-toggle-menus" class="menus-toggle ds-button ds-button--ghost ds-button--sm" aria-pressed="false"
+              title="Hide the title and the Connect and Help buttons to give the data more room (Ctrl+` still opens the terminal)">Hide menus</button>
+    </div>
+
+    <!-- ============ MEASUREMENT (REQT-5) ============ -->
+    <div id="tab-measure" class="tab-content active">
+      <div class="measure-layout">
+        <section class="info-card command-card">
+          <h3>Command</h3>
+          <div class="field-row field-row--3">
+            <div class="ds-field">
+              <label class="ds-field__label" for="meas-mode">Command</label>
+              <select id="meas-mode" class="ds-field__input">
+                <option value="sm">SM &middot; single</option>
+                <option value="sb">SB &middot; burst</option>
+                <option value="swoc">SWOC &middot; wake-up on change</option>
+              </select>
+            </div>
+            <div class="ds-field">
+              <label class="ds-field__label" for="meas-interval">Read every (ms)</label>
+              <input id="meas-interval" class="ds-field__input" type="number" min="0" max="5000" step="10" value="50" />
+            </div>
+            <div class="ds-field">
+              <label class="ds-field__label" for="meas-units">Units</label>
+              <select id="meas-units" class="ds-field__input">
+                <option value="lsb">Raw LSB</option>
+                <option value="phys">mT, mT/mm (factory gain)</option>
+              </select>
+            </div>
+          </div>
+          <div class="command-row">
+            <label class="ds-checkbox check-inline" title="RM with the T bit: the temperature word comes first">
+              <input id="meas-temp" class="ds-checkbox__input" type="checkbox" checked />
+              <span class="ds-checkbox__control"></span>
+              <span class="ds-checkbox__label">Temperature</span>
+            </label>
+            <label class="ds-checkbox check-inline" id="wrap-tblank" title="T_BLANK (SM only): the temperature is measured but not stored: not readable and not used for compensation, so several SMs share one temperature compensation">
+              <input id="meas-tblank" class="ds-checkbox__input" type="checkbox" />
+              <span class="ds-checkbox__control"></span>
+              <span class="ds-checkbox__label">T_BLANK</span>
+            </label>
+            <div class="button-row">
+              <button id="meas-start" class="ds-button ds-button--primary ds-button--sm" data-needs-chip>Start</button>
+              <button id="meas-once" class="ds-button ds-button--secondary ds-button--sm" data-needs-chip>Single shot</button>
+              <button id="meas-stop" class="ds-button ds-button--secondary ds-button--sm" disabled>Stop</button>
+            </div>
+          </div>
+
+          <div class="command-split">
+            <div class="command-split__col">
+              <h3 class="sub">Channels</h3>
+              <div id="meas-channels" class="channel-grid"></div>
+              <div id="meas-count" class="field-note">0 of 6 measurements selected.</div>
+              <div class="button-row preset-row">
+                <button class="ds-button ds-button--ghost ds-button--sm" data-preset="0xE0000">XYZ pixel 0</button>
+                <button class="ds-button ds-button--ghost ds-button--sm" data-preset="0x24900">Z all pixels</button>
+                <button class="ds-button ds-button--ghost ds-button--sm" data-preset="0x000FC">All gradients</button>
+                <button class="ds-button ds-button--ghost ds-button--sm" data-preset="0x000AC">SFI set</button>
+                <button class="ds-button ds-button--ghost ds-button--sm" data-preset="0" aria-label="Clear channels">Clear</button>
+              </div>
+            </div>
+
+            <div class="command-split__col" id="diag-card">
+              <div class="diag-head">
+                <h3 class="sub" title="One LED per bit of the INFO/WARN register (0x42) and the ERROR register (0x41). An LED stays lit once its flag was seen, until Clear. Reading the registers clears them on the part. The Help panel lists what each flag means.">Diagnostics</h3>
+                <button id="diag-clear" class="ds-button ds-button--ghost ds-button--sm" aria-label="Clear diagnostics" title="Turn all LEDs off and empty the read log (the part is not touched)">Clear</button>
+              </div>
+              <label class="ds-checkbox check-inline diag-auto" title="When a status byte flags WARN or ERROR, read 0x42 and 0x41 (at most every 500 ms). Burst and WOC: exit, read, restart.">
+                <input id="diag-auto" class="ds-checkbox__input" type="checkbox" checked />
+                <span class="ds-checkbox__control"></span>
+                <span class="ds-checkbox__label">Read when WARN / ERROR is flagged</span>
+              </label>
+              <h4 class="diag-title">INFO / WARN (0x42)</h4>
+              <div id="diag-warn" class="diag-array"></div>
+              <h4 class="diag-title">ERROR (0x41)</h4>
+              <div id="diag-error" class="diag-array"></div>
+              <p id="diag-last" class="field-note">No flags read yet.</p>
+              <details class="diag-details">
+                <summary>Read log</summary>
+                <div id="diag-log" class="diag-log mono"></div>
+              </details>
+            </div>
+          </div>
+          <div class="formula-block" role="group" aria-labelledby="formula-title">
+            <div class="formula-head">
+              <h3 class="sub" id="formula-title">Angle formulas</h3>
+              <div class="formula-pick">
+                <label class="angle-scale"><span>Magnet</span>
+                  <select class="ds-field__input" data-magnet-select title="The magnet on the DVK. The Magnet tab follows it."></select>
+                </label>
+                <label class="angle-scale" data-plane-wrap><span>Turns in</span>
+                  <select class="ds-field__input" data-magnet-plane title="The plane the field turns in: XZ when the magnet moves along X, YZ along Y">
+                    <option value="xz">XZ</option>
+                    <option value="yz">YZ</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="formula-split">
+              <div class="formula-col formula-col--legacy" title="Bx, By, Bz: the four-pixel average, e.g. (X0 + X1 + X2 + X3) / 4. Absolute field: a stray field shifts it.">
+                <h4>Legacy 3D Hall</h4>
+                <div class="formula-eq" data-magnet-eq="stick">
+                  <span>&alpha; = atan2(&radic;(B<sub>z</sub>&sup2; + (k1&middot;(B<sub>y</sub> &minus; o11&middot;B<sub>z</sub>))&sup2;), B<sub>x</sub> &minus; o12&middot;B<sub>z</sub>)</span>
+                  <span>&beta; = atan2(&radic;(B<sub>z</sub>&sup2; + (k2&middot;(B<sub>x</sub> &minus; o21&middot;B<sub>z</sub>))&sup2;), B<sub>y</sub> &minus; o22&middot;B<sub>z</sub>)</span>
+                </div>
+                <div class="formula-eq" data-magnet-eq="dial" hidden><span id="formula-legacy-dial"></span></div>
+              </div>
+              <div class="formula-col formula-col--sfi" title="X02 = X0 &minus; X2, Z02 = Z0 &minus; Z2, Y13 = Y1 &minus; Y3, Z13 = Z1 &minus; Z3: the chip's own gradient channels, immune to a uniform stray field.">
+                <div class="formula-col__head">
+                  <h4>SFI</h4>
+                  <div class="seg" role="radiogroup" aria-label="SFI joystick formula (also in the Magnet tab, Joystick view). The Legacy formula does not change with it." data-joystick-only>
+                    <label class="seg__opt"><input type="radio" name="sfi-formula" value="normal" /><span>Normal</span></label>
+                    <label class="seg__opt"><input type="radio" name="sfi-formula" value="enhanced" /><span>Enhanced</span></label>
+                  </div>
+                </div>
+                <div data-magnet-eq="stick">
+                  <div class="formula-eq" data-sfi-formula="normal">
+                    <span>&alpha; = atan2(X02, Z02)</span>
+                    <span>&beta; = atan2(Y13, Z13)</span>
+                  </div>
+                  <div class="formula-eq" data-sfi-formula="enhanced">
+                    <span>&alpha; = atan2(&radic;(X02&sup2; + (k1&middot;(Z13 &minus; o11&middot;X02))&sup2;), Z02 &minus; o12&middot;X02)</span>
+                    <span>&beta; = atan2(&radic;(Y13&sup2; + (k2&middot;(Z02 &minus; o21&middot;Y13))&sup2;), Z13 &minus; o22&middot;Y13)</span>
+                  </div>
+                </div>
+                <div class="formula-eq" data-magnet-eq="dial" hidden><span id="formula-sfi-dial"></span></div>
+              </div>
+            </div>
+            <p id="formula-note" class="field-note formula-note"></p>
+          </div>
+        </section>
+
+        <section class="info-card readings-card">
+          <h3>Readings</h3>
+          <div id="meas-readings" class="readings"></div>
+          <div class="meas-extras">
+            <div><span>Temperature</span><b id="meas-temp-val">--</b></div>
+            <div><span>Status</span><b id="meas-status">--</b></div>
+            <div><span>Sample period</span><b id="meas-period">--</b></div>
+            <div><span>Missed (counter)</span><b id="meas-missed">--</b></div>
+          </div>
+          <p id="meas-note" class="field-note"></p>
+        </section>
+
+        <section class="info-card" id="plot-card">
+          <h3>Raw data plot</h3>
+          <p>The raw LSB of each selected data word, read by read. Temperature is not plotted (it is in °C). Click a channel below to hide its line; hover the plot for the values at one read. The dashed red lines are the 12-bit full scale (±2047).</p>
+          <div class="plot-controls">
+            <div class="ds-field">
+              <label class="ds-field__label" for="plot-length">Keep</label>
+              <select id="plot-length" class="ds-field__input">
+                <option value="100">100 reads</option>
+                <option value="250">250 reads</option>
+                <option value="500" selected>500 reads</option>
+                <option value="1000">1000 reads</option>
+              </select>
+            </div>
+            <label class="ds-checkbox check-inline">
+              <input id="plot-fixed" class="ds-checkbox__input" type="checkbox" />
+              <span class="ds-checkbox__control"></span>
+              <span class="ds-checkbox__label">Full scale (±2048)</span>
+            </label>
+            <div class="button-row">
+              <button id="plot-pause" class="ds-button ds-button--secondary ds-button--sm" aria-pressed="false">Pause</button>
+              <button id="plot-clear" class="ds-button ds-button--ghost ds-button--sm">Clear</button>
+              <button id="plot-csv" class="ds-button ds-button--ghost ds-button--sm">Export CSV</button>
+            </div>
+          </div>
+          <div id="plot-legend" class="plot-legend"></div>
+          <div class="plot-wrap">
+            <canvas id="plot-canvas" aria-label="Raw LSB of the selected channels per read"></canvas>
+            <div id="plot-tip" class="plot-tip hidden"></div>
+          </div>
+          <p id="plot-count" class="field-note">0 reads</p>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ============ NVRAM (REQT-3) ============ -->
+    <div id="tab-nvram" class="tab-content">
+      <section class="info-card">
+        <div class="nvram-toolbar">
+          <div class="button-row">
+            <button id="nv-read" class="ds-button ds-button--primary ds-button--sm" data-needs-chip>Read all</button>
+            <div class="ds-menu export-menu">
+              <button id="nv-export" type="button" class="ds-button ds-button--secondary ds-button--sm" disabled
+                      aria-haspopup="menu" aria-expanded="false" aria-controls="nv-export-menu"
+                      title="Save the register table to a file">Export
+                <span class="ds-menu__chevron" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              </button>
+              <div id="nv-export-menu" class="ds-menu__panel ds-menu__panel--start" role="menu" aria-labelledby="nv-export" hidden>
+                <button type="button" class="ds-menu__item" role="menuitem" data-format="csv" tabindex="-1">
+                  <span class="menu-item__text"><b>CSV</b> <small>Spreadsheet. Import CSV&hellip; reads it back.</small></span>
+                </button>
+                <button type="button" class="ds-menu__item" role="menuitem" data-format="txt" tabindex="-1">
+                  <span class="menu-item__text"><b>Text</b> <small>Aligned table, for reading or pasting into a mail.</small></span>
+                </button>
+              </div>
+            </div>
+            <button id="nv-recall" class="ds-button ds-button--ghost ds-button--sm" data-needs-chip title="HR: reload the registers from NVRAM">Recall (HR)</button>
+            <button id="nv-store" class="ds-button ds-button--danger ds-button--sm" data-needs-chip title="HS: write the registers into NVRAM">Store (HS)</button>
+          </div>
+          <input id="nv-filter" class="ds-field__input nv-filter" type="search" placeholder="Filter by name or address" aria-label="Filter the register table" />
+        </div>
+        <div id="nv-progress" class="ds-progress hidden">
+          <div class="ds-progress__track"><div id="nv-fill" class="ds-progress__fill" style="width:0%"></div></div>
+        </div>
+        <p id="nv-summary" class="field-note" role="status" aria-live="polite">Registers 0x00&ndash;0x38 hold the RAM copy of the NVRAM. Read them to fill the table.</p>
+        <p id="nv-help" class="field-note nv-help">Edit a <b>Value</b> or a <b>Word</b> and press Enter, or click a bit, to write it (Esc undoes the typing). Each write unlocks, writes, reads back and locks again, in the registers only: <b>Store (HS)</b> makes it permanent. <span class="nv-key nv-key--edited">Changed here, not stored yet</span></p>
+        <div class="table-scroll nv-scroll">
+          <table id="nv-table" class="nv-table nv-grid">
+            <thead>
+              <tr>
+                <th scope="col">Addr</th>
+                <th scope="col">Word</th>
+                <th scope="col" class="nv-bitcol"><span class="sr-only">Bits, 15 to 0</span><span id="nv-scale" class="nv-leds nv-leds--scale" aria-hidden="true"></span></th>
+                <th scope="col">Bits</th>
+                <th scope="col">Parameter</th>
+                <th scope="col">Value</th>
+                <th scope="col">Description</th>
+              </tr>
+            </thead>
+          </table>
+        </div>
+        <h3 class="sub">VDD / INPUT channel</h3>
+        <p>The VDD channel measures either the supply or the voltage on the MS_A0_A1 pin (NV_AFE_VDD_INPUT_MEAS, register 0x25 bit 14). Measuring the pin needs the bus autodetect switched off: NV_COMM_SEL pinned to the bus in use. Both writes go to the registers only and are undone by a reset or power cycle. Read the channel by selecting <b>VDD / INPUT</b> on the Measurement tab.</p>
+        <div class="field-row">
+          <div class="ds-field">
+            <label class="ds-field__label" for="vddin-source">Channel measures</label>
+            <select id="vddin-source" class="ds-field__input" data-needs-chip>
+              <option value="0">VDD (supply)</option>
+              <option value="1">INPUT pin (MS_A0_A1)</option>
+            </select>
+          </div>
+          <div class="ds-field">
+            <span class="ds-field__label">&nbsp;</span>
+            <button id="btn-commsel" class="ds-button ds-button--secondary ds-button--sm" data-needs-chip>Pin NV_COMM_SEL to this bus</button>
+          </div>
+        </div>
+        <p id="vddin-state" class="field-note"></p>
+        <h3 class="sub">Import a configuration</h3>
+        <p>Loads a CSV exported here (or an <code>address,value</code> list) into the registers. It reads the part first and shows what changes before writing. Imported: gains, the 0x1E&ndash;0x27 settings and the free words 0x32&ndash;0x37. Not imported: the read-only area, the CRC at 0x38, and the part's own communication settings (CRC, bus select, I²C address, MISO driver), which could cut the page off. Registers only: <b>Store (HS)</b> makes it permanent.</p>
+        <label class="ds-checkbox check-inline">
+          <input id="nv-import-trim" class="ds-checkbox__input" type="checkbox" />
+          <span class="ds-checkbox__control"></span>
+          <span class="ds-checkbox__label">Also restore the factory trim 0x01&ndash;0x1D (only from a file made on this same part)</span>
+        </label>
+        <div class="button-row">
+          <button id="nv-import" class="ds-button ds-button--secondary ds-button--sm" data-needs-chip>Import CSV&hellip;</button>
+          <input id="nv-import-file" type="file" accept=".csv,text/csv" hidden />
+        </div>
+      </section>
+    </div>
+
+    <!-- ============ MAGNET: the magnet on the DVK decides the views (Joystick, Position, Angle) ============ -->
+    <div id="tab-magnet" class="tab-content">
+      <div class="magnet-bar">
+        <label class="angle-scale magnet-bar__pick"><span>Magnet</span>
+          <select class="ds-field__input" data-magnet-select title="The magnet on the DVK (also on the Measurement tab's formula block)"></select>
+        </label>
+        <label class="angle-scale magnet-bar__pick" data-plane-wrap><span>Turns in</span>
+          <select class="ds-field__input" data-magnet-plane title="The plane the field turns in: the direction the slider slides, or the off-axis holder's side">
+            <option value="xz">XZ</option>
+            <option value="yz">YZ</option>
+          </select>
+        </label>
+        <div class="magnet-views" role="tablist" aria-label="Views for this magnet">
+          <button type="button" class="magnet-view-btn" data-view="joystick" role="tab">Joystick</button>
+          <button type="button" class="magnet-view-btn" data-view="position" role="tab">Position</button>
+          <button type="button" class="magnet-view-btn" data-view="angles" role="tab">Angle</button>
+        </div>
+        <span id="magnet-views-note" class="status-text"></span>
+      </div>
+
+    <!-- ============ POSITION (the DVK's magnet slide; not on the requirement sheet) ============ -->
+    <div id="tab-position" class="magnet-view" role="tabpanel">
+      <div class="calib-bar pos-bar">
+        <div class="button-row">
+          <button id="pos-run-start" type="button" class="ds-button ds-button--primary ds-button--sm" disabled>Start</button>
+          <button id="pos-run-stop" type="button" class="ds-button ds-button--secondary ds-button--sm" disabled>Stop</button>
+          <button id="pos-run-select" type="button" class="ds-button ds-button--ghost ds-button--sm" disabled>Select X, Y, Z of this pixel</button>
+          <button id="pos-calib" type="button" class="ds-button ds-button--ghost ds-button--sm" aria-expanded="false" aria-controls="pos-calib-panel">Calibrate</button>
+        </div>
+        <div class="pos-bar__selects">
+          <label class="angle-scale"><span>Pixel</span>
+            <select id="pos-pixel" class="ds-field__input">
+              <option value="0">Pixel 0</option>
+              <option value="1">Pixel 1</option>
+              <option value="2">Pixel 2</option>
+              <option value="3">Pixel 3</option>
+              <option value="avg">Average of the selected pixels</option>
+            </select>
+          </label>
+        </div>
+        <span class="status-text" title="Runs the Measurement tab's command and interval with these channels"><span id="pos-run-state">Not connected</span> &middot; <span id="pos-run-channels">--</span> <span id="pos-run-note"></span></span>
+      </div>
+      <p id="pos-magnet-note" class="magnet-note" role="status" hidden>
+        <span id="pos-magnet-text"></span>
+        <button id="pos-use-slider" type="button" class="ds-button ds-button--ghost ds-button--sm">Use the linear slider</button>
+      </p>
+
+      <section id="pos-calib-panel" class="info-card cal-panel pos-calib hidden" aria-labelledby="pos-calib-title">
+        <h3 id="pos-calib-title">Calibrate the slide</h3>
+        <ol class="pos-steps">
+          <li>
+            <b>Magnet over the chip</b>
+            <button id="pos-zero" type="button" class="ds-button ds-button--secondary ds-button--sm">Set zero here</button>
+            <small class="field-note">Polarity: <span id="pos-polarity">not set</span>. <span id="pos-zero-state"></span></small>
+          </li>
+          <li>
+            <b>Magnet against each stop</b>
+            <span class="button-row">
+              <button id="pos-end-a" type="button" class="ds-button ds-button--primary ds-button--sm">Record end A</button>
+              <button id="pos-end-b" type="button" class="ds-button ds-button--primary ds-button--sm">Record end B</button>
+              <button id="pos-ends-clear" type="button" class="ds-button ds-button--ghost ds-button--sm">Forget ends</button>
+            </span>
+            <small class="field-note"><span id="pos-end-a-state">A: not recorded</span> &middot; <span id="pos-end-b-state">B: not recorded</span></small>
+          </li>
+          <li>
+            <label for="pos-travel"><b>Travel between the stops</b> (optional)</label>
+            <span class="inline-field"><input id="pos-travel" class="ds-field__input short" type="text" inputmode="decimal" placeholder="mm" /> <span class="field-note">mm</span></span>
+            <small class="field-note">Empty: the position is shown in % of the travel.</small>
+          </li>
+        </ol>
+        <p id="pos-fit" class="field-note"></p>
+        <details class="pos-extra">
+          <summary>Extra points (optional: they check and refine the fit; need the travel)</summary>
+          <div class="pos-extra__row">
+            <label class="angle-scale" for="pos-mm"><span>Known position from end A (mm)</span></label>
+            <input id="pos-mm" class="ds-field__input short" type="text" inputmode="decimal" placeholder="e.g. 3.5" />
+            <button id="pos-record" type="button" class="ds-button ds-button--primary ds-button--sm">Record point</button>
+            <button id="pos-csv" type="button" class="ds-button ds-button--secondary ds-button--sm">Export CSV</button>
+            <button id="pos-clear" type="button" class="ds-button ds-button--ghost ds-button--sm">Clear points</button>
+          </div>
+          <p id="pos-note" class="field-note"></p>
+          <div class="table-scroll pos-table-scroll">
+            <table class="nv-table pos-table">
+              <thead><tr><th>Position (mm)</th><th>Angle X-Z (°)</th><th>Angle Y-Z (°)</th><th>X</th><th>Y</th><th>Z</th><th></th></tr></thead>
+              <tbody id="pos-body"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <div class="pos-row">
+        <section class="info-card pos-num-card" aria-labelledby="pos-big-label">
+          <h3 id="pos-big-label">Field angle</h3>
+          <div class="pos-big"><b id="pos-big">--</b></div>
+          <p class="angle-sub"><span id="pos-ax-wrap" title="Field angle in the X-Z plane">&alpha; (X-Z) <b id="pos-ax">--</b></span><span id="pos-ay-wrap" title="Field angle in the Y-Z plane">&beta; (Y-Z) <b id="pos-ay">--</b></span><span>|B| <b id="pos-mag">--</b></span></p>
+          <p class="angle-sub" id="pos-models" hidden><span>dipole <b id="pos-dipole-mm">--</b></span><span>table <b id="pos-table-mm">--</b></span></p>
+          <p id="pos-hint" class="angle-state" role="status"></p>
+        </section>
+        <section class="info-card pos-track-card" aria-label="The slide">
+          <canvas id="pos-track" class="pos-track" role="img" aria-label="The slide: not calibrated"></canvas>
+          <div class="angle-pad__legend">
+            <span><i class="pos-mark pos-mark--magnet" aria-hidden="true"></i>magnet (line: its centre, the measured point)</span>
+            <span><i class="pos-mark pos-mark--table" aria-hidden="true"></i>table (with extra points)</span>
+            <span><i class="pos-mark pos-mark--chip" aria-hidden="true"></i>chip (where the fit puts it)</span>
+            <span class="field-note">hollow: beyond an end</span>
+          </div>
+        </section>
+      </div>
+
+      <section class="info-card" id="pos-plot-card">
+        <div class="ang-plot-head">
+          <h3>Position over time</h3>
+          <div id="pos-plot-legend" class="plot-legend"></div>
+          <div class="ang-plot-tools">
+            <label class="angle-scale"><span>Keep</span>
+              <select id="pos-plot-length" class="ds-field__input">
+                <option value="100">100 samples</option>
+                <option value="250">250 samples</option>
+                <option value="500" selected>500 samples</option>
+                <option value="1000">1000 samples</option>
+              </select>
+            </label>
+            <label class="ds-checkbox check-inline">
+              <input id="pos-plot-fixed" class="ds-checkbox__input" type="checkbox" />
+              <span class="ds-checkbox__control"></span>
+              <span class="ds-checkbox__label">Whole travel</span>
+            </label>
+            <button id="pos-plot-pause" class="ds-button ds-button--secondary ds-button--sm" aria-pressed="false">Pause</button>
+            <button id="pos-plot-clear" class="ds-button ds-button--ghost ds-button--sm">Clear</button>
+            <button id="pos-plot-csv" class="ds-button ds-button--ghost ds-button--sm">Export CSV</button>
+          </div>
+        </div>
+        <div class="plot-wrap">
+          <canvas id="pos-plot-canvas" aria-label="Magnet position per sample"></canvas>
+          <div id="pos-plot-tip" class="plot-tip hidden"></div>
+        </div>
+        <p id="pos-plot-count" class="field-note">0 samples</p>
+      </section>
+    </div>
+
+    <!-- ============ JOYSTICK CALIBRATION (REQT-2) ============ -->
+    <div id="tab-calib" class="magnet-view" role="tabpanel">
+      <div class="calib-bar">
+        <div class="button-row">
+          <button id="cal-start" class="ds-button ds-button--primary ds-button--sm" data-needs-data data-run="Calibration">Start</button>
+          <button id="cal-stop" class="ds-button ds-button--secondary ds-button--sm" disabled>Stop</button>
+          <button id="cal-zero" class="ds-button ds-button--secondary ds-button--sm" title="Take the current alpha/beta as the centre of both radars">Zero Position</button>
+          <button id="cal-tuning" class="ds-button ds-button--ghost ds-button--sm" aria-expanded="false">Calibration Tuning</button>
+        </div>
+        <span id="cal-zero-status" class="status-text">Zero: &alpha; 90.0&deg;, &beta; 90.0&deg;</span>
+      </div>
+      <p id="cal-magnet-note" class="magnet-note" role="status" hidden>
+        <span id="cal-magnet-text"></span>
+        <button id="cal-use-joystick" type="button" class="ds-button ds-button--ghost ds-button--sm">Use the joystick</button>
+      </p>
+
+      <section id="cal-panel" class="info-card cal-panel hidden">
+        <div class="cal-panel__head">
+          <h3>Calibration Config</h3>
+          <button id="cal-reset" class="ds-button ds-button--secondary ds-button--sm">Reset Defaults</button>
+        </div>
+        <div class="cal-grid">
+          <div class="ds-field">
+            <label class="ds-field__label" for="cal-pitch">Pixel pitch (mm)</label>
+            <input id="cal-pitch" class="ds-field__input short" type="number" step="0.1" min="0.1" value="1" />
+            <small class="field-note">&nabla;B display scale: 20 &times; pitch counts per mT/mm, as on the voxdale page.</small>
+          </div>
+          <div class="ds-field">
+            <label class="ds-field__label" for="cal-formula">Differential angle formula</label>
+            <select id="cal-formula" class="ds-field__input">
+              <option value="normal">Normal: atan2(X02, Z02) / atan2(Y13, Z13)</option>
+              <option value="enhanced" selected>Enhanced: cross-axis calibrated</option>
+            </select>
+          </div>
+          <div class="k-grid">
+            <div class="ds-field"><label class="ds-field__label" for="cal-k1">k1</label><input id="cal-k1" data-param="k1" class="ds-field__input" type="number" step="any" value="1" /></div>
+            <div class="ds-field"><label class="ds-field__label" for="cal-k2">k2</label><input id="cal-k2" data-param="k2" class="ds-field__input" type="number" step="any" value="1" /></div>
+            <div class="ds-field"><label class="ds-field__label" for="cal-o11">o11</label><input id="cal-o11" data-param="o11" class="ds-field__input" type="number" step="any" value="0" /></div>
+            <div class="ds-field"><label class="ds-field__label" for="cal-o12">o12</label><input id="cal-o12" data-param="o12" class="ds-field__input" type="number" step="any" value="0" /></div>
+            <div class="ds-field"><label class="ds-field__label" for="cal-o21">o21</label><input id="cal-o21" data-param="o21" class="ds-field__input" type="number" step="any" value="0" /></div>
+            <div class="ds-field"><label class="ds-field__label" for="cal-o22">o22</label><input id="cal-o22" data-param="o22" class="ds-field__input" type="number" step="any" value="0" /></div>
+          </div>
+        </div>
+        <p class="formula">
+          <b>1-pixel:</b> &alpha; = atan2(&radic;(Bz&sup2; + (k1&middot;(By &minus; o11&middot;Bz))&sup2;), Bx &minus; o12&middot;Bz), &beta; likewise with k2, o21, o22<br />
+          <b>2-pixel enhanced:</b> &alpha; = atan2(&radic;(X02&sup2; + (k1&middot;(Z13 &minus; o11&middot;X02))&sup2;), Z02 &minus; o12&middot;X02), &beta; = atan2(&radic;(Y13&sup2; + (k2&middot;(Z02 &minus; o21&middot;Y13))&sup2;), Z13 &minus; o22&middot;Y13)
+        </p>
+      </section>
+
+      <div class="radar-row">
+        <div class="radar-card radar-card--std">
+          <span class="ds-badge ds-badge--danger radar-badge">1-pixel &middot; stray-sensitive</span>
+          <div class="radar-values">
+            <span><i>|B|</i><b id="cal-mag-std">--</b></span>
+            <span><i>&alpha;</i><b id="cal-alpha-std">--</b></span>
+            <span><i>&beta;</i><b id="cal-beta-std">--</b></span>
+            <span><i>tilt</i><b id="cal-tilt-std">--</b></span>
+          </div>
+          <canvas id="radar-std" class="radar-canvas"></canvas>
+        </div>
+        <div class="radar-card radar-card--sfi">
+          <span class="ds-badge ds-badge--success radar-badge">2-pixel &middot; stray field immune</span>
+          <div class="radar-values">
+            <span><i>|&nabla;B|</i><b id="cal-mag-sfi">--</b></span>
+            <span><i>&alpha;</i><b id="cal-alpha-sfi">--</b></span>
+            <span><i>&beta;</i><b id="cal-beta-sfi">--</b></span>
+            <span><i>tilt</i><b id="cal-tilt-sfi">--</b></span>
+          </div>
+          <canvas id="radar-sfi" class="radar-canvas"></canvas>
+        </div>
+      </div>
+
+      <section class="info-card">
+        <div class="table-x">
+        <table class="info-table signal-table">
+          <thead><tr><th>Signal</th><th>Bx</th><th>By</th><th>Bz</th><th>X02</th><th>Z02</th><th>Y13</th><th>Z13</th><th>Press</th></tr></thead>
+          <tbody>
+            <tr><th>Counts</th><td id="sig-c-bx">--</td><td id="sig-c-by">--</td><td id="sig-c-bz">--</td><td id="sig-c-x02">--</td><td id="sig-c-z02">--</td><td id="sig-c-y13">--</td><td id="sig-c-z13">--</td><td id="sig-press">--</td></tr>
+            <tr><th>Display units</th><td id="sig-u-bx">--</td><td id="sig-u-by">--</td><td id="sig-u-bz">--</td><td id="sig-u-x02">--</td><td id="sig-u-z02">--</td><td id="sig-u-y13">--</td><td id="sig-u-z13">--</td><td id="sig-press-mag">--</td></tr>
+          </tbody>
+        </table>
+        </div>
+        <p id="cal-source" class="field-note">Bx/By/Bz: four-pixel average in mT. X02&hellip;Z13: the chip's gradient channels in mT/mm (display scale). Not running.</p>
+      </section>
+    </div>
+
+    <!-- ============ ANGLES (the joystick angle three ways; same loop as Joystick Calibration) ============ -->
+    <div id="tab-angles" class="magnet-view" role="tabpanel">
+      <div class="calib-bar">
+        <div class="button-row">
+          <button id="ang-start" class="ds-button ds-button--primary ds-button--sm" data-needs-data data-run="Calibration">Start</button>
+          <button id="ang-stop" class="ds-button ds-button--secondary ds-button--sm" disabled>Stop</button>
+          <button id="ang-zero" class="ds-button ds-button--secondary ds-button--sm" title="Take the current angles as the zero (magnet at rest, not pushed). For the joystick it is the same zero as in the Joystick view.">Zero Position</button>
+        </div>
+        <div class="pos-bar__selects">
+          <span class="angle-push-set" id="ang-push-set" title="Pushed when the field rises this much above its value at Zero. Starting values: check them on the bench.">
+            <label class="angle-scale"><span>Push at +</span><input id="ang-push-legacy" class="ds-field__input ang-push-inp" type="number" min="0.1" step="0.5" aria-label="Legacy push threshold, mT above rest" /><span>mT</span></label>
+            <label class="angle-scale"><span>/ +</span><input id="ang-push-sfi" class="ds-field__input ang-push-inp" type="number" min="0.1" step="0.5" aria-label="SFI push threshold, mT/mm above rest" /><span>mT/mm</span></label>
+          </span>
+        </div>
+        <span id="ang-status" class="status-text"></span>
+      </div>
+
+      <div class="angles-row">
+        <section class="info-card angle-card angle-card--legacy" aria-labelledby="ang-legacy-title">
+          <h3 id="ang-legacy-title"><span class="angle-mark angle-mark--legacy" aria-hidden="true"></span>Legacy 3D Hall <small id="ang-legacy-formula"></small></h3>
+          <div class="angle-nums">
+            <div><span id="ang-legacy-xl">X <small>from &alpha;</small></span><b id="ang-legacy-x">--</b></div>
+            <div><span id="ang-legacy-yl">Y <small>from &beta;</small></span><b id="ang-legacy-y">--</b></div>
+          </div>
+          <p class="angle-sub"><span><i id="ang-legacy-al">&alpha;</i> <b id="ang-legacy-a">--</b></span><span><i id="ang-legacy-bl">&beta;</i> <b id="ang-legacy-b">--</b></span><span>|B| <b id="ang-legacy-mag">--</b></span></p>
+          <p id="ang-legacy-state" class="angle-state" role="status"></p>
+        </section>
+
+        <section class="info-card angle-pad-card" aria-label="Magnet position">
+          <div class="angle-pad-body">
+            <canvas id="ang-pad" class="angle-pad" role="img" aria-label="Stick position: not running"></canvas>
+            <!-- The push: how far the field has risen above its value at Zero,
+                 per side, against that side's push threshold (the line). -->
+            <div class="push-gauge" id="ang-push-gauge" role="img" aria-label="Push: press Zero Position with the magnet at rest first" hidden>
+              <div class="push-gauge__bar">
+                <span class="push-gauge__col"><i class="push-gauge__fill push-gauge__fill--legacy" id="ang-push-legacy-fill"></i></span>
+                <span class="push-gauge__col"><i class="push-gauge__fill push-gauge__fill--sfi" id="ang-push-sfi-fill"></i></span>
+                <span class="push-gauge__line" aria-hidden="true"></span>
+              </div>
+              <span class="push-gauge__label" id="ang-push-label">Push</span>
+            </div>
+          </div>
+          <div class="angle-pad__legend">
+            <span><i class="angle-mark angle-mark--legacy" aria-hidden="true"></i>Legacy</span>
+            <span><i class="angle-mark angle-mark--sfi" aria-hidden="true"></i>SFI</span>
+            <span class="field-note" id="ang-pad-note" title="A point beyond the rim is drawn hollow, on the rim, in its own direction.">hollow: beyond the rim</span>
+            <label class="angle-scale" id="ang-scale-wrap"><span>Scale</span>
+              <select id="ang-scale" class="ds-field__input" title="The pad's rim, and the plot's range with Fixed scale">
+                <option value="15">&plusmn;15&deg;</option>
+                <option value="30">&plusmn;30&deg;</option>
+                <option value="45">&plusmn;45&deg;</option>
+                <option value="60" selected>&plusmn;60&deg;</option>
+                <option value="90">&plusmn;90&deg;</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section class="info-card angle-card angle-card--sfi" aria-labelledby="ang-sfi-title">
+          <h3 id="ang-sfi-title"><span class="angle-mark angle-mark--sfi" aria-hidden="true"></span>SFI <small id="ang-sfi-formula"></small></h3>
+          <div class="angle-nums">
+            <div><span id="ang-sfi-xl">X <small>from &alpha;</small></span><b id="ang-sfi-x">--</b></div>
+            <div><span id="ang-sfi-yl">Y <small>from &beta;</small></span><b id="ang-sfi-y">--</b></div>
+          </div>
+          <p class="angle-sub"><span><i id="ang-sfi-al">&alpha;</i> <b id="ang-sfi-a">--</b></span><span><i id="ang-sfi-bl">&beta;</i> <b id="ang-sfi-b">--</b></span><span>|&nabla;B| <b id="ang-sfi-mag">--</b></span></p>
+          <p id="ang-sfi-state" class="angle-state" role="status"></p>
+        </section>
+      </div>
+
+      <section class="info-card" id="ang-plot-card">
+        <div class="ang-plot-head">
+          <h3>Angle over time</h3>
+          <div id="ang-plot-legend" class="plot-legend"></div>
+          <div class="ang-plot-tools">
+            <label class="angle-scale"><span>Keep</span>
+              <select id="ang-plot-length" class="ds-field__input">
+                <option value="100">100 frames</option>
+                <option value="250">250 frames</option>
+                <option value="500" selected>500 frames</option>
+                <option value="1000">1000 frames</option>
+              </select>
+            </label>
+            <label class="ds-checkbox check-inline">
+              <input id="ang-plot-fixed" class="ds-checkbox__input" type="checkbox" />
+              <span class="ds-checkbox__control"></span>
+              <span class="ds-checkbox__label">Fixed scale</span>
+            </label>
+            <button id="ang-plot-pause" class="ds-button ds-button--secondary ds-button--sm" aria-pressed="false">Pause</button>
+            <button id="ang-plot-clear" class="ds-button ds-button--ghost ds-button--sm">Clear</button>
+            <button id="ang-plot-csv" class="ds-button ds-button--ghost ds-button--sm">Export CSV</button>
+          </div>
+        </div>
+        <div class="plot-wrap">
+          <canvas id="ang-plot-canvas" aria-label="Deflection in degrees per frame, Legacy and SFI"></canvas>
+          <div id="ang-plot-tip" class="plot-tip hidden"></div>
+        </div>
+        <p id="ang-plot-count" class="field-note">0 frames</p>
+      </section>
+    </div>
+    </div>
+
+    <!-- SERIAL TERMINAL: docked at the bottom, not modal (ui/terminal.js) -->
+    <section id="terminal" class="terminal hidden" aria-labelledby="terminal-title">
+      <div class="terminal__header">
+        <h3 class="terminal__title" id="terminal-title">Serial terminal</h3>
+        <span id="term-target" class="status-text">not connected</span>
+        <span class="terminal__spacer"></span>
+        <label class="ds-checkbox check-inline terminal__toggle" title="One line per chip command: the bytes sent (MOSI) and the reply (MISO)">
+          <input id="term-chip" class="ds-checkbox__input" type="checkbox" checked />
+          <span class="ds-checkbox__control"></span>
+          <span class="ds-checkbox__label">MOSI / MISO</span>
+        </label>
+        <label class="ds-checkbox check-inline terminal__toggle" title="The SCPI commands the page sends to the board">
+          <input id="term-page" class="ds-checkbox__input" type="checkbox" />
+          <span class="ds-checkbox__control"></span>
+          <span class="ds-checkbox__label">SCPI traffic</span>
+        </label>
+        <button id="term-save" class="ds-button ds-button--ghost ds-button--sm" title="Save the whole log (all kept lines, whatever is shown) as a text file">Save</button>
+        <button id="term-clear" class="ds-button ds-button--ghost ds-button--sm">Clear</button>
+        <button id="term-close" class="ds-modal__close" aria-label="Close the terminal">&#10005;</button>
+      </div>
+      <div id="term-log" class="terminal__log" role="log" aria-live="polite"></div>
+      <form id="term-form" class="terminal__input" autocomplete="off">
+        <span class="terminal__prompt" aria-hidden="true">&gt;</span>
+        <input id="term-input" class="terminal__field" type="text" spellcheck="false"
+               placeholder="SCPI (*IDN?) or chip command (RR 0x25)   Up/Down: history" aria-label="Command to send" />
+        <button type="submit" class="ds-button ds-button--primary ds-button--sm">Send</button>
+        <span class="terminal__quick">
+          <button type="button" class="ds-button ds-button--ghost ds-button--sm" data-cmd="*IDN?">*IDN?</button>
+          <button type="button" class="ds-button ds-button--ghost ds-button--sm" data-cmd=":VDD?">:VDD?</button>
+          <button type="button" class="ds-button ds-button--ghost ds-button--sm" data-cmd=":I2C:INFO">:I2C:INFO</button>
+        </span>
+      </form>
+      <div class="terminal__chip" role="group" aria-labelledby="term-chip-label">
+        <span id="term-chip-label" class="terminal__chip-label" title="MLX90396 commands, sent with the CRC and framing of the connection; the reply is decoded in the log">MLX90396</span>
+        <span id="term-chip-cmds" class="terminal__quick"></span>
+        <button type="button" id="term-chip-help" class="ds-button ds-button--ghost ds-button--sm" aria-label="Help: list the chip commands" title="List the chip commands and their arguments in the log">Help</button>
+        <!-- The NVRAM tab's key, kept here rather than on the tab (ui/nvram.js finds it by id). -->
+        <button id="nv-key" type="button" class="ds-button ds-button--ghost ds-button--sm" aria-expanded="false" aria-controls="nv-key-form" title="Use your own key for the NVRAM tab's writes">Key</button>
+      </div>
+      <form id="nv-key-form" class="nv-key-form terminal__key" autocomplete="off" hidden>
+        <label class="angle-scale"><span>Key</span>
+          <input id="nv-key-1" class="ds-field__input nv-key-inp" type="password" inputmode="text" spellcheck="false" autocomplete="off" aria-label="Key, first word (hex), written to 0x43" placeholder="0x43: hex" />
+          <input id="nv-key-2" class="ds-field__input nv-key-inp" type="password" inputmode="text" spellcheck="false" autocomplete="off" aria-label="Key, second word (hex), written to 0x44" placeholder="0x44: hex" />
+        </label>
+        <button type="submit" class="ds-button ds-button--secondary ds-button--sm">Use</button>
+        <button id="nv-key-forget" type="button" class="ds-button ds-button--ghost ds-button--sm">Forget</button>
+        <span id="nv-key-state" class="field-note" role="status"></span>
+      </form>
+      <div id="term-builder" class="terminal__builder" role="group" aria-labelledby="tb-name" hidden>
+        <b id="tb-name" class="terminal__builder-name">WR</b>
+        <span id="tb-fields" class="terminal__builder-fields"></span>
+        <span class="terminal__builder-out">
+          <code id="tb-line" class="terminal__builder-line" title="The line this sends; typing it in the input above does the same"></code>
+          <code id="tb-preview" class="terminal__builder-preview" aria-live="polite"></code>
+        </span>
+        <button id="tb-send" type="button" class="ds-button ds-button--primary ds-button--sm">Send</button>
+        <button id="tb-close" type="button" class="ds-modal__close" aria-label="Close the command builder">&#10005;</button>
+      </div>
+    </section>
+
+    <!-- HELP PANEL: docked, not modal (help.js) -->
+    <aside id="help-panel" class="help-panel hidden" aria-labelledby="help-panel-title">
+      <div class="help-panel__header">
+        <h3 class="help-panel__title" id="help-panel-title">Help</h3>
+        <button id="btn-terminal" class="ds-button ds-button--secondary ds-button--sm" aria-controls="terminal" aria-expanded="false"
+                title="Serial terminal: send commands to the board (Ctrl+`)">Terminal</button>
+        <button id="btn-popout-help" class="ds-button ds-button--ghost ds-button--sm online-only"
+                title="Open the help in its own window, e.g. on a second screen">Open in new window</button>
+        <button id="btn-close-help" class="ds-modal__close" aria-label="Close help">&#10005;</button>
+      </div>
+      <div class="help-panel__body">
+        <div id="help-body" class="help-body">
+          <div class="help-loading">Loading dvk_help_readme.md&hellip;</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONNECTION WINDOW (REQT-1, REQT-4): the setup form before connecting,
+         the connection, chip, bus and supply cards after. -->
+    <div id="connect-modal" class="ds-modal-root hidden">
+      <div class="ds-modal__backdrop"></div>
+      <div id="connect-dialog" class="ds-modal connect-modal" role="dialog" aria-modal="true" aria-labelledby="connect-modal-title">
+        <div class="ds-modal__header">
+          <div>
+            <h3 class="ds-modal__title" id="connect-modal-title">Hardware Connection</h3>
+            <span id="conn-state" class="state-chip">Not connected</span>
+          </div>
+          <button id="btn-close-modal" class="ds-modal__close" aria-label="Close">&#10005;</button>
+        </div>
+        <div class="ds-modal__body">
+
+        <div id="conn-live" class="card-grid hidden">
+          <section class="info-card">
+            <h3>Connection</h3>
+            <table class="info-table">
+              <tbody>
+                <tr><th>Driver</th><td id="conn-driver">--</td></tr>
+                <tr><th>Port</th><td id="conn-port">--</td></tr>
+                <tr><th>Baud rate</th><td id="conn-baud">--</td></tr>
+                <tr><th>Board</th><td id="conn-board">--</td></tr>
+                <tr><th>Bus</th><td id="conn-bus">--</td></tr>
+                <tr><th>Supply</th><td id="conn-vdd">--</td></tr>
+                <tr id="row-frames" class="hidden"><th>Frames received</th><td id="conn-frames">0</td></tr>
+                <tr id="row-last-line" class="hidden"><th>Last line</th><td id="conn-last-line">--</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="info-card" id="card-chip">
+            <h3>Chip</h3>
+            <p>Runs by itself once the bus is up: an exit-to-READY command, a check of the reply, then the communication registers. It also finds out whether the part expects a CRC.</p>
+            <div class="button-row">
+              <button id="btn-test" class="ds-button ds-button--primary ds-button--sm" data-needs-chip>Test connection</button>
+              <button id="btn-flags" class="ds-button ds-button--secondary ds-button--sm" data-needs-chip>Read flags</button>
+              <button id="btn-reset-chip" class="ds-button ds-button--secondary ds-button--sm" data-needs-chip title="RT command: back to READY with the NVRAM recalled">Reset chip</button>
+            </div>
+            <label class="ds-checkbox check-inline">
+              <input id="chk-crc" class="ds-checkbox__input" type="checkbox" checked />
+              <span class="ds-checkbox__control"></span>
+              <span class="ds-checkbox__label">CRC-8 on commands and replies (NV_COMM_CRC)</span>
+            </label>
+            <table class="info-table">
+              <tbody>
+                <tr><th>Result</th><td id="chip-result">--</td></tr>
+                <tr><th>Status byte</th><td id="chip-status">--</td></tr>
+                <tr><th>NV_COMM_CRC</th><td id="chip-commcrc">--</td></tr>
+                <tr><th>NV_COMM_SEL</th><td id="chip-commsel">--</td></tr>
+                <tr><th>NV_COMM_I2C_ADDR</th><td id="chip-i2caddr">--</td></tr>
+                <tr><th>Warnings (0x42)</th><td id="chip-warn">--</td></tr>
+                <tr><th>Errors (0x41)</th><td id="chip-error">--</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section class="info-card" id="card-i2c">
+            <h3>I&sup2;C bus</h3>
+            <p>The MS_A0_A1 pin gives the two low address bits, so the part sits at one of 0x10&ndash;0x13; tied to VDD it is 0x13. Reading a register value of 0x12 does not mean the bus address is 0x12.</p>
+            <div class="field-row">
+              <div class="ds-field">
+                <label class="ds-field__label" for="i2c-addr">Address</label>
+                <div class="inline-field">
+                  <input id="i2c-addr" class="ds-field__input mono short" type="text" value="0x13" spellcheck="false" autocomplete="off" data-needs-i2c />
+                  <button id="btn-i2c-addr" class="ds-button ds-button--secondary ds-button--sm" data-needs-i2c>Use</button>
+                </div>
+              </div>
+              <div class="ds-field">
+                <label class="ds-field__label" for="i2c-speed">Clock speed</label>
+                <select id="i2c-speed" class="ds-field__input" data-needs-i2c>
+                  <option value="100k">100 kHz</option>
+                  <option value="400k" selected>400 kHz</option>
+                  <option value="1000k">1 MHz</option>
+                </select>
+              </div>
+            </div>
+            <div class="button-row">
+              <button id="btn-scan-quick" class="ds-button ds-button--secondary ds-button--sm" data-needs-i2c>Scan 0x10&ndash;0x13</button>
+              <button id="btn-scan-full" class="ds-button ds-button--secondary ds-button--sm" data-needs-i2c title="Every 7-bit address, the reserved ones included">Scan all 0x00&ndash;0x7F</button>
+              <button id="btn-scan-stop" class="ds-button ds-button--ghost ds-button--sm hidden">Stop scan</button>
+            </div>
+            <div id="scan-progress" class="ds-progress hidden">
+              <div class="ds-progress__track"><div id="scan-fill" class="ds-progress__fill" style="width:0%"></div></div>
+            </div>
+            <div id="scan-result" class="scan-result"></div>
+          </section>
+
+          <section class="info-card" id="card-spi">
+            <h3>SPI bus</h3>
+            <p>Mode 3, MSB first, one chip-select window per command. The part takes up to 10&nbsp;MHz (7&nbsp;MHz with its EMC filter on). The clock runs at the board's default: the Melexis IO command for the SPI clock is not wired into this page yet.</p>
+          </section>
+
+          <section class="info-card" id="card-supply">
+            <h3>Supply</h3>
+            <p>The board powers the part. The MLX90396 is a 3.0&ndash;3.6&nbsp;V part (absolute maximum 4.0&nbsp;V), so the 5&nbsp;V rail is not offered.</p>
+            <table class="info-table">
+              <tbody><tr><th>Board VDD</th><td id="board-vdd">--</td></tr></tbody>
+            </table>
+            <div class="button-row">
+              <button id="btn-vdd-read" class="ds-button ds-button--secondary ds-button--sm" data-needs-scpi>Read</button>
+              <button id="btn-vdd-on" class="ds-button ds-button--secondary ds-button--sm" data-needs-scpi>3.3 V on</button>
+              <button id="btn-vdd-off" class="ds-button ds-button--ghost ds-button--sm" data-needs-scpi>Off</button>
+            </div>
+          </section>
+        </div>
+
+        <div id="conn-setup">
+          <div class="ds-field modal-field">
+            <label class="ds-field__label" for="sel-driver-type">Target Device Driver</label>
+            <select id="sel-driver-type" class="ds-field__input">
+              <option value="scpi" selected>SCPI Bridge (Melexis IO)</option>
+              <option value="arduino">Direct Arduino Telemetry (Pipe or CSV Stream)</option>
+            </select>
+          </div>
+
+          <div class="ds-field modal-field">
+            <label class="ds-field__label" for="sel-baud-rate">Serial Baud Rate</label>
+            <select id="sel-baud-rate" class="ds-field__input">
+              <option value="115200" selected>115200</option>
+              <option value="230400">230400</option>
+              <option value="500000">500000</option>
+              <option value="9600">9600</option>
+            </select>
+          </div>
+
+          <div id="wrap-scpi-options">
+            <div class="ds-field modal-field">
+              <label class="ds-field__label" for="sel-bus">Bus</label>
+              <select id="sel-bus" class="ds-field__input">
+                <option value="spi" selected>SPI &middot; cable connection (:SPI)</option>
+                <option value="spi2">SPI &middot; header connection (DMB, :SPI2)</option>
+                <option value="i2c">I&sup2;C &middot; cable connection (:I2C)</option>
+                <option value="i2ch">I&sup2;C &middot; header connection (DMB)</option>
+              </select>
+              <small class="field-hint">Must match the MS_A0_A1 strap: below &#8539; VDD is SPI, the four bands above it are I&sup2;C.</small>
+            </div>
+
+            <div id="wrap-i2c-options" class="field-row hidden modal-field">
+              <div class="ds-field">
+                <label class="ds-field__label" for="inp-i2c-addr">I&sup2;C address (7-bit)</label>
+                <input id="inp-i2c-addr" class="ds-field__input mono" type="text" value="0x13" spellcheck="false" autocomplete="off" />
+                <small class="field-hint">0x10&ndash;0x13 from the MS_A0_A1 level; 0x13 with the pin tied to VDD. Not sure? Connect anyway, then scan from this window.</small>
+              </div>
+              <div class="ds-field">
+                <label class="ds-field__label" for="sel-i2c-speed">I&sup2;C speed</label>
+                <select id="sel-i2c-speed" class="ds-field__input">
+                  <option value="100k">100 kHz</option>
+                  <option value="400k" selected>400 kHz</option>
+                  <option value="1000k">1 MHz</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="connect-error" class="connect-error hidden" role="alert"></div>
+        </div>
+        </div>
+        <div class="ds-modal__footer">
+          <button id="btn-modal-disconnect" class="ds-button ds-button--danger ds-button--md hidden">Disconnect</button>
+          <button id="btn-modal-done" class="ds-button ds-button--secondary ds-button--md hidden">Close</button>
+          <button id="btn-modal-connect" class="ds-button ds-button--primary ds-button--full">Open Serial Port</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+  </div>
+
+  <script type="module" src="help.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -18,3 +18,8 @@ npm-debug.log*
 
 # WaveForms workspaces saved next to the pages while probing a bus
 *.dwf3work
+
+# Confidential: chip datasheets and the skill built from the MLX90396 datasheet stay local
+*DATASHEET*.pdf
+*datasheet*.pdf
+.claude/skills/mlx90396/
