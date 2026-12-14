@@ -760,7 +760,7 @@ export function initNvramTab(ctx) {
     keyBtn.textContent = sessionKey ? 'Key ✓' : 'Key';
     $('nv-key-forget').disabled = !sessionKey;
     setText('nv-key-state', text || (sessionKey
-      ? 'In use for this visit: 0x28-0x31 can be edited on the NVRAM tab. If the part does not take the key, nothing changes.'
+      ? 'In use for this visit: 0x28-0x31 can be edited in the table below. If the part does not take the key, nothing changes.'
       : 'Two 16-bit words in hex (0x optional): the first goes to 0x43, the second to 0x44. Kept only until you reload or Forget; never saved or logged.'));
   }
   // A key word is always hex: "1234", "0x1234", "1234h", spaces ignored.

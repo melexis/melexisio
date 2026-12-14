@@ -264,15 +264,14 @@ function addCheckboxTicks() {
 
 // --- Connection modal ---
 const modal = $('connect-modal');
-const selDriver = $('sel-driver-type');
 const selBus = $('sel-bus');
 const connectError = $('connect-error');
 const btnModalConnect = $('btn-modal-connect');
 
+// The DVK always talks through the Melexis IO (SCPI); the Arduino stream
+// driver is not offered on this page.
 function syncModalFields() {
-  const scpi = selDriver.value === 'scpi';
-  $('wrap-scpi-options').classList.toggle('hidden', !scpi);
-  $('wrap-i2c-options').classList.toggle('hidden', !(scpi && BUSES[selBus.value]?.kind === 'i2c'));
+  $('wrap-i2c-options').classList.toggle('hidden', BUSES[selBus.value]?.kind !== 'i2c');
 }
 
 function showConnectError(message) {
@@ -294,7 +293,7 @@ function closeModal() {
 }
 
 function readModalConfig() {
-  const driver = selDriver.value === 'arduino' ? 'arduino' : 'scpi';
+  const driver = 'scpi';
   const config = { driver, baudRate: parseInt($('sel-baud-rate').value, 10) || 115200, bus: null, i2cAddr: null, i2cSpeed: null };
   if (driver === 'scpi') {
     config.bus = BUSES[selBus.value] ? selBus.value : 'spi';
@@ -343,7 +342,6 @@ async function disconnect(reason) {
 function restoreModal() {
   const saved = loadPref('modal', null);
   if (!saved) return;
-  if (saved.driver) selDriver.value = saved.driver;
   if (saved.baudRate) $('sel-baud-rate').value = String(saved.baudRate);
   if (saved.bus && BUSES[saved.bus]) selBus.value = saved.bus;
   if (Number.isInteger(saved.i2cAddr)) $('inp-i2c-addr').value = hex(saved.i2cAddr);
@@ -353,7 +351,6 @@ function restoreModal() {
 function initModal() {
   restoreModal();
   syncModalFields();
-  selDriver.addEventListener('change', syncModalFields);
   selBus.addEventListener('change', syncModalFields);
   $('btn-connect').addEventListener('click', openModal);
   $('btn-modal-disconnect').addEventListener('click', () => disconnect('manual'));

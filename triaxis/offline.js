@@ -45,8 +45,6 @@ export const PAGES = [
     help: 'sfi_help_readme.md', site: 'mlx90396-voxdale/',
     // Loaded at run time by sfi_demo.js; in the copy so it needs no network.
     extraScripts: ['https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js'] },
-  { name: 'MLX90396 readout', dir: '', entry: 'mlx90396-2.html', out: 'mlx90396-readout.html',
-    site: 'mlx90396-2.html' },
 ];
 
 export const MENU = { name: 'Triaxis menu', dir: '', entry: 'index.html', out: 'index.html', menu: true };

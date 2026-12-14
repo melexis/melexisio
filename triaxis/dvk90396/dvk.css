@@ -248,6 +248,8 @@ body {
 }
 .check-inline { display: flex; align-items: flex-start; gap: var(--space-2); margin: var(--space-2) 0; max-width: none; position: relative; }
 .check-inline .ds-checkbox__control { width: 1rem; height: 1rem; margin-top: 0; }
+/* A disabled box (T_BLANK outside SM) has to look disabled, or a click seems to do nothing. */
+.ds-checkbox:has(> .ds-checkbox__input:disabled) { opacity: 0.45; cursor: not-allowed; }
 .check-inline .ds-checkbox__label {
   font-family: var(--font-body);
   font-size: var(--font-size-xs);
@@ -353,17 +355,16 @@ body.terminal-open { padding-bottom: calc(var(--terminal-h) + var(--space-4)); }
   color: var(--color-ink-muted);
   min-width: 4.5rem;
 }
-/* The NVRAM tab's key (ui/nvram.js), kept in the terminal's MLX90396 row. */
-.terminal__key[hidden] { display: none; }
-.terminal__key {
-  flex: none;
+/* The NVRAM tab's key (ui/nvram.js), opened under the tab's toolbar. */
+.nv-key-form[hidden] { display: none; }
+.nv-key-form {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3);
-  margin: 0 var(--space-4) var(--space-2); padding: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0; padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-border); border-left: 3px solid var(--color-warning, #eab308); border-radius: var(--radius-sm);
 }
-.terminal__key .angle-scale { gap: 4px; }
+.nv-key-form .angle-scale { gap: 4px; }
 .nv-key-inp { width: 8em !important; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
-.terminal__key .field-note { flex: 1 1 18rem; margin: 0; }
+.nv-key-form .field-note { flex: 1 1 18rem; margin: 0; }
 #nv-key.is-on { border-color: var(--color-warning, #eab308); color: var(--color-ink); }
 /* Command builder (ui/builder.js): the arguments of one chip command as
    fields, the line it makes and the bytes on the bus. */
@@ -538,8 +539,8 @@ button:disabled, select:disabled, input:disabled { opacity: 0.5; cursor: not-all
 .formula-col { padding-left: var(--space-2); border-left: 3px solid var(--formula-edge); }
 /* Blue / orange, the same as on the Angles tab (a red / green pair is lost
    to the commonest colour blindness). */
-.formula-col--legacy { --formula-edge: #3987e5; }
-.formula-col--sfi { --formula-edge: #d95926; }
+.formula-col--legacy { --formula-edge: var(--color-success); }
+.formula-col--sfi { --formula-edge: var(--color-success); }
 .formula-col h4 { margin: 0; font-size: var(--font-size-xs); font-weight: 700; color: var(--color-ink); }
 .formula-eq {
   display: grid; padding: 0 2px;
@@ -661,7 +662,11 @@ button:disabled, select:disabled, input:disabled { opacity: 0.5; cursor: not-all
 .pos-track-card { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); }
 .pos-track { flex: 1 1 0; min-height: 9rem; width: 100%; display: block; border-radius: var(--radius-sm); }
 .pos-mark { display: inline-block; flex: none; width: 14px; height: 9px; }
-.pos-mark--magnet { background: #3987e5; }
+/* A magnet in a legend: the twist demo's colours (ui/magnet-art.js), S gold #EAA320, N charcoal #1E242B. */
+.mag-mark { display: inline-block; flex: none; border: 1px solid #1A1F26; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.2); }
+.mag-mark--bar { width: 14px; height: 10px; border-radius: 2px; background: linear-gradient(#EAA320 50%, #1E242B 50%); }
+.mag-mark--disc { width: 12px; height: 12px; border-radius: 50%; background: linear-gradient(to right, #1E242B 50%, #EAA320 50%); }
+#ang-leg-magnet[hidden], #ang-leg-sfi[hidden] { display: none; }
 .pos-mark--table { width: 9px; height: 9px; border: 2px solid #3987e5; transform: rotate(45deg); }
 .pos-mark--chip { width: 9px; height: 9px; background: #94a3b8; }
 #pos-plot-card .plot-wrap { height: clamp(10rem, calc((100vh - 29rem) * 0.55), 26rem); }
@@ -897,8 +902,8 @@ button.nv-bit:focus-visible { outline: 2px solid var(--color-accent); outline-of
   gap: var(--space-2);
   min-width: 0;
 }
-.radar-card--std { border-top: 3px solid #ef4444; }
-.radar-card--sfi { border-top: 3px solid #10b981; }
+/* One edge colour for both, as the SFI demo's radar cards (var(--color-success)). */
+.radar-card--std, .radar-card--sfi { border-top: 3px solid var(--color-success); }
 .radar-badge { align-self: flex-start; }
 .radar-values {
   display: grid;
@@ -940,8 +945,11 @@ button.nv-bit:focus-visible { outline: 2px solid var(--color-accent); outline-of
   display: flex; flex-direction: column; gap: var(--space-3);
   border-top: 3px solid var(--angle-edge);
 }
-.angle-card--legacy { --angle-edge: #3987e5; }
-.angle-card--sfi { --angle-edge: #d95926; }
+/* Borders: one colour for both, as the SFI demo's radar cards (mlx90396-voxdale/index.html:
+   border-top: 3px solid var(--color-success), mint #8fccbc in the dark theme).
+   The marks, gauges and plot lines stay Legacy red #ef4444 / SFI green #10b981, the SFI demo's radar colours. */
+.angle-card--legacy { --angle-edge: var(--color-success); }
+.angle-card--sfi { --angle-edge: var(--color-success); }
 .angle-card h3 { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .angle-card h3 small { font-weight: 400; color: var(--color-ink-muted); }
 .angle-nums { display: grid; gap: var(--space-2); flex: 1; grid-auto-rows: 1fr; }
@@ -971,8 +979,8 @@ button.nv-bit:focus-visible { outline: 2px solid var(--color-accent); outline-of
 .angle-card[data-state="clipped"] .angle-nums > div { border-color: var(--color-warning, #eab308); }
 /* The identity mark: a circle for Legacy, a square for SFI, as on the pad. */
 .angle-mark { display: inline-block; width: 11px; height: 11px; flex: none; vertical-align: -1px; }
-.angle-mark--legacy { background: #3987e5; border-radius: 50%; }
-.angle-mark--sfi { background: #d95926; border-radius: 1px; }
+.angle-mark--legacy { background: #ef4444; border-radius: 50%; }
+.angle-mark--sfi { background: #10b981; border-radius: 1px; }
 .angle-pad-card { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-3); }
 /* The canvas takes the card's spare height; the pad is drawn in the
    largest circle that fits (ui/angles.js). */
@@ -990,8 +998,8 @@ button.nv-bit:focus-visible { outline: 2px solid var(--color-accent); outline-of
 }
 .push-gauge__col { position: relative; flex: 1; }
 .push-gauge__fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; border-radius: 2px 2px 0 0; }
-.push-gauge__fill--legacy { background: #3987e5; }
-.push-gauge__fill--sfi { background: #d95926; }
+.push-gauge__fill--legacy { background: #ef4444; }
+.push-gauge__fill--sfi { background: #10b981; }
 .push-gauge__line { position: absolute; left: -4px; right: -4px; bottom: calc(2px + (100% - 4px) * 2 / 3); height: 2px; background: #9fb3c1; }
 .push-gauge__label { font-size: var(--font-size-xs); color: var(--color-ink-muted); }
 .push-gauge[data-pushed="true"] .push-gauge__bar { border-color: #e2e8f0; box-shadow: 0 0 0 1px #e2e8f0; }

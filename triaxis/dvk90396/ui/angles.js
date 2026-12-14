@@ -11,19 +11,24 @@
 // needs (the 12 pixel channels and X02 Z02 Y13 Z13). For the joystick the
 // zero, the constants, the SFI formula and the gains are that tab's.
 //
-// Colours: blue / orange, the first two of the plot palette (validated on the
-// dark plot surface), plus a shape (circle / square) on the pad and a line
-// pattern per series in the plot, so nothing is told apart by colour alone.
+// Colours: Legacy red #ef4444 and SFI green #10b981, the SFI demo's radar
+// colours (mlx90396-voxdale/sfi_demo.js) and this page's Calibration Tuning
+// radars. Red and green merge for red-green colour blindness, so a shape
+// (circle / square) on the pad, a line pattern per series in the plot and
+// the labels keep them apart: nothing is told apart by colour alone.
 
 import { $, setText, loadPref, savePref } from './common.js';
 import { initPlot } from './plot.js';
 import { deflection, padPoint, formatDeg, wrapDelta } from '../angles.js';
 import { dialAngles, isPushed, formulaLines } from '../magnets.js';
+import { drawDisc } from './magnet-art.js';
 
-const LEGACY_COLOR = '#3987e5';
-const SFI_COLOR = '#d95926';
+const LEGACY_COLOR = '#ef4444';   // as the SFI demo's Legacy radar (sfi_demo.js)
+const SFI_COLOR = '#10b981';      // as the SFI demo's SFI radar
 const PLOT_BG = '#030816';
 const RING = '#1e293b';
+const RING_TICK = '#475569';
+const POINTER = '#e2e8f0';
 const INK_MUTED = '#9fb3c1';
 const TRAIL = 30;          // frames of trail behind each point
 const SCALES = [15, 30, 45, 60, 90];
@@ -102,6 +107,8 @@ export function initAnglesTab(ctx) {
     const lines = formulaLines(magnet.id, magnet.plane);
     setText('ang-legacy-formula', lines ? lines.legacy[0].replace('θ = ', '') : '');
     $('ang-scale-wrap').hidden = dial;
+    $('ang-leg-magnet').hidden = !dial;
+    $('ang-leg-sfi').hidden = dial;
     setText('ang-pad-note', dial ? '0° up, + anticlockwise (seen from above)' : 'hollow: beyond the rim');
     $('ang-pad-note').title = dial ? 'Angles from the zero, as seen from above the chip.' : 'A point beyond the rim is drawn hollow, on the rim, in its own direction.';
     $('ang-push-set').hidden = !m.push;
@@ -364,19 +371,22 @@ export function initAnglesTab(ctx) {
   }
 
   // The dial: 0° up, positive anticlockwise, as atan2 turns seen from above
-  // the chip (Z towards the viewer). Legacy on the outer ring, SFI inside, so
-  // two equal angles stay apart.
+  // the chip (Z towards the viewer). One magnet, a golden/black diametric
+  // disc (the twist demo's colours, N charcoal, S gold) whose N side points
+  // along the SFI angle; the Legacy angle is a dot on the rim to
+  // compare against. Both values are on the side cards.
   function drawDial() {
     const c = prepare();
     if (!c) return;
     const { g, cx, cy, radius } = c;
-    const RADII = { legacy: 1, sfi: 0.72 };
-    for (const f of [RADII.sfi, 1]) { g.beginPath(); g.arc(cx, cy, radius * f, 0, Math.PI * 2); g.stroke(); }
-    // Ticks every 30°, longer every 90°.
+    g.beginPath(); g.arc(cx, cy, radius, 0, Math.PI * 2); g.stroke();
+    // Degree scale: a tick every 10°, longer every 30°, longest every 90°.
     const dir = a => { const r = (a * Math.PI) / 180; return { dx: -Math.sin(r), dy: -Math.cos(r) }; };
-    for (let a = -150; a <= 180; a += 30) {
+    for (let a = -170; a <= 180; a += 10) {
       const { dx, dy } = dir(a);
-      const len = a % 90 === 0 ? 12 : 6;
+      const len = a % 90 === 0 ? 12 : a % 30 === 0 ? 8 : 4;
+      g.strokeStyle = a % 30 === 0 ? INK_MUTED : RING_TICK;
+      g.lineWidth = a % 90 === 0 ? 1.5 : 1;
       g.beginPath();
       g.moveTo(cx + dx * radius, cy + dy * radius);
       g.lineTo(cx + dx * (radius - len), cy + dy * (radius - len));
@@ -387,38 +397,37 @@ export function initAnglesTab(ctx) {
     g.textBaseline = 'middle';
     g.textAlign = 'center';
     const lab = (a, text) => { const { dx, dy } = dir(a); g.fillText(text, cx + dx * (radius - 24), cy + dy * (radius - 24)); };
-    lab(0, '0°'); lab(90, '+90°'); lab(-90, '−90°'); lab(180, '±180°');
+    const every = radius >= 120 ? 30 : 90;   // a small dial labels only the quarters
+    for (let a = -180 + every; a <= 180; a += every) lab(a, a === 180 ? '±180°' : `${a > 0 ? '+' : a < 0 ? '−' : ''}${Math.abs(a)}°`);
 
-    const point = (a, f) => { const { dx, dy } = dir(a); return { x: cx + dx * radius * f, y: cy + dy * radius * f }; };
-    for (const side of SIDES) {
-      const f = RADII[side.id];
-      g.fillStyle = side.color;
-      trails[side.id].forEach((d, i, pts) => {
-        if (!d) return;
-        const p = point(d.a, f);
-        g.globalAlpha = 0.06 + 0.35 * (i / pts.length);
-        g.beginPath(); g.arc(p.x, p.y, 2.5, 0, Math.PI * 2); g.fill();
-      });
-      g.globalAlpha = 1;
-    }
-    const said = [];
-    for (const side of SIDES) {
-      const d = last[side.id];
-      if (!d) { said.push(`${side.name}: no angle`); continue; }
-      const p = point(d.a, RADII[side.id]);
-      g.strokeStyle = side.color;
-      g.lineWidth = 2;
-      g.beginPath(); g.moveTo(cx, cy); g.lineTo(p.x, p.y); g.stroke();
-      marker(g, side, p.x, p.y, side.shape === 'circle' ? 6.5 : 5.5, false);
-      said.push(`${side.name}: ${formatDeg(d.a)}${d.pushed ? ', pushed' : ''}`);
-    }
-    // A pushed magnet: the centre fills.
+    const sfi = last.sfi, legacy = last.legacy;
     const pushedAny = SIDES.some(s => last[s.id]?.pushed);
-    g.beginPath(); g.arc(cx, cy, pushedAny ? 7 : 3, 0, Math.PI * 2);
-    g.fillStyle = pushedAny ? '#e2e8f0' : INK_MUTED;
-    g.fill();
-    if (pushedAny) { g.fillStyle = INK_MUTED; g.fillText('pushed', cx, cy + 18); }
-    pad.setAttribute('aria-label', `Magnet angle from the zero. ${said.join('; ')}`);
+    const rm = radius * (every === 30 ? 0.52 : 0.5);
+    const point = a => { const { dx, dy } = dir(a); return { x: cx + dx * radius, y: cy + dy * radius }; };
+    const said = [];
+    if (sfi) {
+      drawDisc(g, cx, cy, rm, sfi.a, { ring: pushedAny });
+      // A pointer from the N side to the scale, to read the angle.
+      const { dx, dy } = dir(sfi.a);
+      g.strokeStyle = POINTER; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(cx + dx * (rm + 3), cy + dy * (rm + 3)); g.lineTo(cx + dx * (radius - 14), cy + dy * (radius - 14)); g.stroke();
+      const tip = point(sfi.a), side = { x: -dy, y: dx };
+      const base = { x: cx + dx * (radius - 14), y: cy + dy * (radius - 14) };
+      g.fillStyle = POINTER;
+      g.beginPath(); g.moveTo(tip.x, tip.y); g.lineTo(base.x + side.x * 6, base.y + side.y * 6); g.lineTo(base.x - side.x * 6, base.y - side.y * 6); g.closePath(); g.fill();
+      said.push(`magnet at the SFI angle ${formatDeg(sfi.a)}${sfi.pushed ? ', pushed' : ''}`);
+    } else {
+      g.fillStyle = INK_MUTED;
+      g.fillText('No SFI angle', cx, cy);
+      said.push('SFI: no angle');
+    }
+    if (legacy) {
+      const p = point(legacy.a);
+      marker(g, SIDES[0], p.x, p.y, 5.5, false);
+      said.push(`Legacy ${formatDeg(legacy.a)}${legacy.pushed ? ', pushed' : ''}`);
+    } else said.push('Legacy: no angle');
+    if (pushedAny) { g.fillStyle = '#e2e8f0'; g.fillText('pushed', cx, cy + rm + 14); }
+    pad.setAttribute('aria-label', `Magnet angle from the zero: ${said.join('; ')}`);
   }
 
   function frameLoop() {

@@ -47,11 +47,8 @@ are not from a real part.
 
 The window is titled **Hardware Connection** until the board is connected.
 
-- **Target Device Driver**
-  - **SCPI Bridge (Melexis IO)**: the normal choice. Everything on this page works with it.
-  - **Direct Arduino Telemetry (Pipe or CSV Stream)**: only for an Arduino that streams lines.
-    It feeds the Magnet tab's Joystick and Angle views and nothing else: no chip commands, no
-    NVRAM, no Position view.
+The page always talks to the DVK through the Melexis IO (its SCPI commands).
+
 - **Serial Baud Rate**: leave it at **115200** unless told otherwise.
 - **Bus**: it must match how the DVK is wired and which bus the part speaks. On auto (the
   factory setting of NV_COMM_SEL), the MS_A0_A1 pin decides when the part starts: below ⅛ VDD
@@ -115,8 +112,7 @@ time. **Disconnect** and **Close**
 are at the bottom; **✕**, Esc and a click beside the window close it too.
 
 - **Connection**: driver, port (USB VID and PID), baud rate, **Board** (the `*IDN?` answer),
-  bus and supply. With the Arduino driver it shows frames received and the last line instead,
-  and the other cards are hidden.
+  bus and supply.
 - **Chip**
   - **Test connection** runs by itself once the bus is up, and again whenever you click it. It
     stops anything running first. It sends an exit-to-READY command and checks the reply. If
@@ -172,6 +168,10 @@ Unplugging the board closes the connection by itself.
   six channels).
 - **T_BLANK** (SM only): the temperature is measured but not stored, so it cannot be read and
   is not used for compensation; several SMs then share one temperature compensation.
+  - The Temperature reading then shows **not stored (T_BLANK)**. The magnetic values look the
+    same; only the compensation behind them changes.
+  - With SB or SWOC selected the box is greyed out and cannot be ticked. Pick **SM · single**
+    first.
 - **Start** runs the loop, **Single shot** measures once, **Stop** stops. While running, the
   command and the channels are locked.
 - **Channels**: X, Y, Z of pixels 0 to 3, the gradients X02, Y02, Z02 (pixel 0 minus pixel 2)
@@ -245,9 +245,9 @@ The foot of the Command card shows how the Magnet tab turns readings into angles
 magnet picked there (the **Magnet** select here is the same setting). It is for reference: the
 Measurement tab itself does not compute angles.
 
-- **Legacy 3D Hall** (blue edge, sensitive to stray fields) uses the field averaged over the four
+- **Legacy 3D Hall** (sensitive to stray fields) uses the field averaged over the four
   pixels: Bx = (X0 + X1 + X2 + X3) / 4, and likewise By and Bz.
-- **SFI** (orange edge, immune to stray fields) uses the chip's own gradient channels
+- **SFI** (immune to stray fields) uses the chip's own gradient channels
   X02 = X0 − X2, Z02 = Z0 − Z2, Y13 = Y1 − Y3 and Z13 = Z1 − Z3.
 
 | Magnet | Legacy | SFI |
@@ -514,7 +514,7 @@ view drive it. Each card's heading shows the formula in use.
   zero in real degrees: X = −(α − zero α), Y = −(β − zero β), wrapped to ±180°. Below: the raw
   α, β and the field strength. At rest atan2 gives about 90°, which is why the numbers are
   measured from the zero.
-- **Pad** (middle): both sticks on one disc, ● Legacy (blue) and ■ SFI (orange), with a faint
+- **Pad** (middle): both sticks on one disc, ● Legacy (red) and ■ SFI (green), with a faint
   trail of the last 30 frames. **Scale** sets the rim (±15° to ±90°, default ±60°). A point
   beyond the rim is drawn hollow on the rim. With no stray field the two points sit together;
   a stray field moves the Legacy point and not the SFI one.
@@ -527,8 +527,12 @@ view drive it. Each card's heading shows the formula in use.
 
 - The big number is the angle from the zero, wrapped to ±180°. Below it: the raw θ, the zero
   and the field strength the angle uses.
-- The **dial**: 0° up, + anticlockwise as seen from above the chip. ● Legacy on the outer ring,
-  ■ SFI on the inner one, with dots for the last 30 frames.
+- The **dial**: 0° up, + anticlockwise as seen from above the chip, with a degree scale.
+  - The **magnet** in the middle is a diametric disc, coloured as in the twist demo: **N** dark
+    charcoal, **S** gold. Its N side points along the **SFI** angle, and the pointer from it reads
+    that angle on the scale.
+  - The ● **Legacy** angle is a red dot on the rim, so you can compare the two.
+  - Both values are written on the side cards: Legacy on the left, SFI on the right.
 - **Angle over time**: Legacy θ solid, SFI θ dashed. **Fixed scale** is ±180°.
 
 **For every magnet:**
@@ -543,13 +547,13 @@ view drive it. Each card's heading shows the formula in use.
     only shifts the field between these channels, while a push raises all of them. Z02 and Z13
     alone also change with tilt, so a tilted stick would read as pushed. The joystick's Zero
     Position is the same in both views, so either one records the rest.
-  - **Knob, SFI side:** √(Z02² + Z13²), which stays the same as the knob turns. Its dial also
-    fills its centre. For the knob, zero here.
+  - **Knob, SFI side:** √(Z02² + Z13²), which stays the same as the knob turns. Its dial says
+    "pushed" under the magnet and rings it in white. For the knob, zero here.
 
   The starting values (+6 mT, +5 mT/mm) are guesses: check them on the bench. They are
   remembered in this browser.
 - **Push gauge** (joystick and knob): the small bar beside the pad. It has one column per side,
-  Legacy (blue, left) and SFI (orange, right). Each column fills by how far its strength has
+  Legacy (red, left) and SFI (green, right). Each column fills by how far its strength has
   risen above rest. The white line is the **Push at** threshold, two-thirds up, and a full
   column is 1.5 times the threshold. Past the line the bar gets a white outline and reads
   **Pushed**. It stays empty until **Zero Position** has recorded the rest.
@@ -607,7 +611,8 @@ large magnet close to the chip follows the formula less well than the table. The
   points, the dipole and table values are shown too.
 - **The slide**: end A to end B to scale, with the travel's ticks in mm (or %).
   - The **A** and **B** stops light up as you record them.
-  - The **magnet** rides on the rail with its position written above it. It glides between
+  - The **magnet** rides on the rail, drawn in cross-section (gold pole on top, charcoal below),
+    with its position written above it. It glides between
     samples rather than jumping.
   - A thin line with a caret runs from the magnet's **centre** down to the ruler. That centre
     is the point whose position is shown, so you can read it against the ticks.
@@ -680,8 +685,6 @@ its own window has no **Terminal** button: use **Ctrl+`** in the page.
   hidden lines included. **Clear** empties the log, the kept part too.
 - The log shows the last 1000 lines and keeps the last 20000 for **Save**.
 - `:VDD:5V` asks first: the part's absolute maximum is 4.0 V.
-- With the **Arduino** driver the terminal sends raw lines, and the device's output shows with
-  SCPI traffic on.
 
 ## Offline copy
 

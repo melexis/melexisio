@@ -4,7 +4,7 @@
  * a cache-first worker keeps serving stale HTML/JS long after a change. The
  * cache is only a fallback for when the network is unavailable.
  */
-const CACHE = "melexis-io-tools-v51";
+const CACHE = "melexis-io-tools-v61";
 
 const SHELL = [
   "./",
@@ -33,7 +33,6 @@ const SHELL = [
   "./triaxis/offline.js",
   "./triaxis/menu.js",
   "./triaxis/angle_calib_demo.html",
-  "./triaxis/mlx90396-2.html",
   "./triaxis/mlx90396/",
   "./triaxis/mlx90396/index.html",
   "./triaxis/mlx90396/app.js",
@@ -92,6 +91,7 @@ const SHELL = [
   "./triaxis/dvk90396/ui/angles.js",
   "./triaxis/dvk90396/angles.js",
   "./triaxis/dvk90396/ui/track.js",
+  "./triaxis/dvk90396/ui/magnet-art.js",
   "./triaxis/dvk90396/magnets.js",
   "./triaxis/dvk90396/ui/magnet.js",
   "./triaxis/dvk90396/ui/builder.js",

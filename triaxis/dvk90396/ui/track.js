@@ -5,13 +5,14 @@
 // what to show and eases the magnet from sample to sample.
 
 import { niceStep } from './plot.js';
+import { drawBar } from './magnet-art.js';
 
 const BG = '#030816';
 const RAIL = '#334155';
 const TICK = '#475569';
 const INK = '#cbd5e1';
 const INK_MUTED = '#9fb3c1';
-const MAGNET = '#3987e5';
+const TABLE = '#3987e5';   // the table estimate: a marker, not the magnet, so it keeps the series blue
 const CHIP = '#94a3b8';
 const STOP_ON = '#e2e8f0';
 
@@ -41,7 +42,11 @@ export function drawTrack(canvas, s) {
   const k = Math.max(1, Math.min(1.8, h / 200));
   const fs = Math.round(11 * Math.min(k, 1.3));
   const font = (px, bold = false) => `${bold ? '600 ' : ''}${px}px ui-monospace, Consolas, monospace`;
-  const left = 46, right = w - 46;
+  // The magnet's size; the rail ends leave room for half of it before each
+  // stop, so a magnet at an end never covers the stop or its letter.
+  const bw = 44 * k, bh = 30 * k;
+  const stopGap = Math.round(bw / 2 + 6);
+  const left = stopGap + 22, right = w - left;
   const railY = Math.round(h * 0.5) + 0.5;
   g.textBaseline = 'middle';
 
@@ -65,8 +70,8 @@ export function drawTrack(canvas, s) {
     g.textAlign = 'center';
     g.fillText(name, x, railY - 18 * k - 10);
   };
-  stop(left - 14, 'A', s.ends?.a);
-  stop(right + 14, 'B', s.ends?.b);
+  stop(left - stopGap, 'A', s.ends?.a);
+  stop(right + stopGap, 'B', s.ends?.b);
 
   if (!s.ok) {
     g.font = font(fs);
@@ -105,24 +110,19 @@ export function drawTrack(canvas, s) {
   g.fillStyle = INK_MUTED; g.textAlign = 'center';
   g.fillText(chipIn ? 'chip' : (s.chip < 0 ? '‹ chip' : 'chip ›'), cx, chipY + 6 * k + 11);
 
-  // The magnet: a block riding on the rail.
-  const bw = 30 * k, bh = 16 * k;
+  // The magnet, in cross-section, riding on the rail (golden pole on top).
   const by = railY - 3 - bh;
   if (Number.isFinite(s.table)) {
     const tx = clampX(s.table), ty = by - 22 * k, d = 5 * k;
-    g.strokeStyle = MAGNET; g.lineWidth = 2;
+    g.strokeStyle = TABLE; g.lineWidth = 2;
     g.beginPath(); g.moveTo(tx, ty - d); g.lineTo(tx + d, ty); g.lineTo(tx, ty + d); g.lineTo(tx - d, ty); g.closePath(); g.stroke();
   }
   if (Number.isFinite(s.pos)) {
     const tol = span * 0.02;   // as ui/position.js: within 2% of a stop is at the end
     const out = s.pos < -tol || s.pos > span + tol;
     const mx = clampX(s.pos);
-    g.beginPath();
-    if (g.roundRect) g.roundRect(mx - bw / 2, by, bw, bh, 3); else g.rect(mx - bw / 2, by, bw, bh);
-    if (out) {
-      g.strokeStyle = MAGNET; g.lineWidth = 2.5; g.stroke();
-    } else {
-      g.fillStyle = MAGNET; g.fill();
+    drawBar(g, mx - bw / 2, by, bw, bh, { hollow: out });
+    if (!out) {
       // The measured point: the magnet's centre, marked through the block
       // and down across the rail to the ruler, with a caret on the scale.
       const px = Math.round(mx) + 0.5;

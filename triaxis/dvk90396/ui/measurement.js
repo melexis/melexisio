@@ -1,4 +1,4 @@
-// Measurement tab (REQT-5), after the ReadOut demo (../mlx90396-2.html):
+// Measurement tab (REQT-5), after the former ReadOut demo (mlx90396-2.html, removed):
 // measurement command, channel picker, live bars, temperature, VDD / INPUT.
 
 import { $, setText, sleep, loadPref, savePref } from './common.js';
@@ -172,6 +172,8 @@ export function initMeasurementTab(ctx) {
     }
     if (res.temperatureC !== null && res.temperatureC !== undefined) {
       setText('meas-temp-val', `${res.temperatureC} °C (${hex(res.temperatureWord, 4)})`);
+    } else if (tBlankOn()) {
+      setText('meas-temp-val', TBLANK_TEMP);
     }
     setText('meas-status', describeStatus(res.status));
     position.sample(res.values);
@@ -183,7 +185,7 @@ export function initMeasurementTab(ctx) {
     running = on;
     btnStop.disabled = !on;
     modeSel.disabled = on;
-    tBlankChk.disabled = on || modeSel.value !== 'sm';
+    syncTBlank();
     grid.querySelectorAll('input').forEach(b => { b.disabled = on; });
     // data-needs-chip buttons are re-enabled by the shell's render().
     if (on) { btnStart.disabled = true; btnOnce.disabled = true; }
@@ -191,14 +193,28 @@ export function initMeasurementTab(ctx) {
     notify();
   }
 
+  // T_BLANK = 1 makes the temperature "not stored, not readable" (§3.5.1).
+  // It exists only for SM, so in SB / SWOC the box is greyed out and says why.
+  const tBlankOn = () => modeSel.value === 'sm' && tBlankChk.checked;
+  const TBLANK_TEMP = 'not stored (T_BLANK)';
+  const tBlankWrap = $('wrap-tblank');
+  const tBlankTitle = tBlankWrap.title;
+
+  function syncTBlank() {
+    const sm = modeSel.value === 'sm';
+    tBlankChk.disabled = running || !sm;
+    tBlankWrap.title = sm ? tBlankTitle : 'T_BLANK works only with SM · single: pick that command to use it.';
+    if (tBlankOn()) setText('meas-temp-val', TBLANK_TEMP);
+    else if ($('meas-temp-val').textContent === TBLANK_TEMP) setText('meas-temp-val', '--');
+  }
+
   function currentMask() {
     let mask = maskOf([...selected]);
-    if (modeSel.value === 'sm' && tBlankChk.checked) mask |= 1 << T_BLANK_BIT;
+    if (tBlankOn()) mask |= 1 << T_BLANK_BIT;
     return mask;
   }
 
-  // T_BLANK = 1 makes the temperature "not stored, not readable" (§3.5.1).
-  const wantTemperature = () => tempChk.checked && !(modeSel.value === 'sm' && tBlankChk.checked);
+  const wantTemperature = () => tempChk.checked && !tBlankOn();
 
   function checkSelection() {
     if (!selected.size && !wantTemperature()) {
@@ -220,7 +236,8 @@ export function initMeasurementTab(ctx) {
       const res = await chip.measureOnce(currentMask(), { temperature: wantTemperature() });
       if (!res.crcOk) { setText('meas-note', 'Reply failed its CRC; nothing shown.'); return; }
       paint(res);
-      setText('meas-note', res.status & STATUS.DRDY ? 'Single measurement.' : 'Single measurement, but DRDY was not set: the data may be old.');
+      setText('meas-note', (res.status & STATUS.DRDY ? 'Single measurement.' : 'Single measurement, but DRDY was not set: the data may be old.')
+        + (tBlankOn() ? ' T_BLANK: the temperature was measured but not stored, so the last stored one compensates.' : ''));
       const d = decodeStatus(res.status);
       if ((d.error || d.warn) && diag.auto) {
         const f = await chip.readFlags();
@@ -273,7 +290,8 @@ export function initMeasurementTab(ctx) {
           ? `Burst running. The part measures ${burstMs ? `every ${burstMs} ms` : 'at the NV_BURST_DATA_RATE interval'}; the page reads at its own interval and counts samples it missed.`
           : 'Wake-up on change running. Values update when a channel moves past its NV_WOC_MEASx_THRESH; INT_B is not wired to the page, so it polls.');
       } else {
-        setText('meas-note', 'Single measurements in a loop: SM, then RM until DRDY.');
+        setText('meas-note', 'Single measurements in a loop: SM, then RM until DRDY.'
+          + (tBlankOn() ? ' T_BLANK on: the temperature is not stored or read.' : ''));
       }
 
       while (running) {
@@ -371,9 +389,10 @@ export function initMeasurementTab(ctx) {
   btnStart.addEventListener('click', start);
   btnOnce.addEventListener('click', singleShot);
   btnStop.addEventListener('click', () => activity.stop());
-  modeSel.addEventListener('change', () => { tBlankChk.disabled = modeSel.value !== 'sm'; savePrefs(); });
+  modeSel.addEventListener('change', () => { syncTBlank(); savePrefs(); });
+  tBlankChk.addEventListener('change', syncTBlank);
   [intervalInp, tempChk, unitsSel].forEach(el => el.addEventListener('change', savePrefs));
-  tBlankChk.disabled = modeSel.value !== 'sm';
+  syncTBlank();
 
   // The VDD / INPUT source is set on the NVRAM tab (register 0x25 bit 14);
   // this only renames the VDD row to match.

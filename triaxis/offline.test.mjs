@@ -121,13 +121,6 @@ await test('offline copy: with the CDN files, scripts and stylesheets go inline 
   assert.deepEqual(order, ['three.min.js', 'OrbitControls.js', 'GLTFLoader.js']);
   // Google Fonts stays a link: it points at further font files.
   assert.ok(!fetched.some(u => u.includes('fonts.googleapis.com')));
-
-  const readout = await buildOfflinePage(readFromDisk, page('MLX90396 readout'), { builtAt, links: { './': 'index.html' }, fetchExternal });
-  assert.match(readout.html, /<style data-from="https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap@5\.3\.3\/dist\/css\/bootstrap\.min\.css">/);
-  assert.match(readout.html, /<style data-from="\.\.\/css\/theme\.css">/);
-  assert.match(readout.html, /<script data-from="\.\.\/js\/serial-port\.js">/);
-  assert.doesNotMatch(readout.html, /rel="manifest"/);
-  assert.match(readout.html, /<a class="home-link" href="index.html">/);
 });
 
 await test('offline copy: a failed CDN download is a warning, and the link stays', async () => {

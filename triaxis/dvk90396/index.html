@@ -51,7 +51,7 @@
     <div id="tab-measure" class="tab-content active">
       <div class="measure-layout">
         <section class="info-card command-card">
-          <h3>Command</h3>
+          <h3>Command</h3>  
           <div class="field-row field-row--3">
             <div class="ds-field">
               <label class="ds-field__label" for="meas-mode">Command</label>
@@ -245,9 +245,20 @@
             </div>
             <button id="nv-recall" class="ds-button ds-button--ghost ds-button--sm" data-needs-chip title="HR: reload the registers from NVRAM">Recall (HR)</button>
             <button id="nv-store" class="ds-button ds-button--danger ds-button--sm" data-needs-chip title="HS: write the registers into NVRAM">Store (HS)</button>
+            <button id="nv-key" type="button" class="ds-button ds-button--ghost ds-button--sm" aria-expanded="false" aria-controls="nv-key-form" title="Use your own key for the NVRAM tab's writes">Key</button>
           </div>
           <input id="nv-filter" class="ds-field__input nv-filter" type="search" placeholder="Filter by name or address" aria-label="Filter the register table" />
         </div>
+        <!-- The key for this tab's writes (ui/nvram.js). Internal: kept out of the help. -->
+        <form id="nv-key-form" class="nv-key-form" autocomplete="off" hidden>
+          <label class="angle-scale"><span>Key</span>
+            <input id="nv-key-1" class="ds-field__input nv-key-inp" type="password" inputmode="text" spellcheck="false" autocomplete="off" aria-label="Key, first word (hex), written to 0x43" placeholder="0x43: hex" />
+            <input id="nv-key-2" class="ds-field__input nv-key-inp" type="password" inputmode="text" spellcheck="false" autocomplete="off" aria-label="Key, second word (hex), written to 0x44" placeholder="0x44: hex" />
+          </label>
+          <button type="submit" class="ds-button ds-button--secondary ds-button--sm">Use</button>
+          <button id="nv-key-forget" type="button" class="ds-button ds-button--ghost ds-button--sm">Forget</button>
+          <span id="nv-key-state" class="field-note" role="status"></span>
+        </form>
         <div id="nv-progress" class="ds-progress hidden">
           <div class="ds-progress__track"><div id="nv-fill" class="ds-progress__fill" style="width:0%"></div></div>
         </div>
@@ -399,7 +410,7 @@
         <section class="info-card pos-track-card" aria-label="The slide">
           <canvas id="pos-track" class="pos-track" role="img" aria-label="The slide: not calibrated"></canvas>
           <div class="angle-pad__legend">
-            <span><i class="pos-mark pos-mark--magnet" aria-hidden="true"></i>magnet (line: its centre, the measured point)</span>
+            <span><i class="mag-mark mag-mark--bar" aria-hidden="true"></i>magnet (line: its centre, the measured point)</span>
             <span><i class="pos-mark pos-mark--table" aria-hidden="true"></i>table (with extra points)</span>
             <span><i class="pos-mark pos-mark--chip" aria-hidden="true"></i>chip (where the fit puts it)</span>
             <span class="field-note">hollow: beyond an end</span>
@@ -567,8 +578,9 @@
             </div>
           </div>
           <div class="angle-pad__legend">
+            <span id="ang-leg-magnet" hidden><i class="mag-mark mag-mark--disc" aria-hidden="true"></i>magnet: SFI angle</span>
             <span><i class="angle-mark angle-mark--legacy" aria-hidden="true"></i>Legacy</span>
-            <span><i class="angle-mark angle-mark--sfi" aria-hidden="true"></i>SFI</span>
+            <span id="ang-leg-sfi"><i class="angle-mark angle-mark--sfi" aria-hidden="true"></i>SFI</span>
             <span class="field-note" id="ang-pad-note" title="A point beyond the rim is drawn hollow, on the rim, in its own direction.">hollow: beyond the rim</span>
             <label class="angle-scale" id="ang-scale-wrap"><span>Scale</span>
               <select id="ang-scale" class="ds-field__input" title="The pad's rim, and the plot's range with Fixed scale">
@@ -661,18 +673,7 @@
         <span id="term-chip-label" class="terminal__chip-label" title="MLX90396 commands, sent with the CRC and framing of the connection; the reply is decoded in the log">MLX90396</span>
         <span id="term-chip-cmds" class="terminal__quick"></span>
         <button type="button" id="term-chip-help" class="ds-button ds-button--ghost ds-button--sm" aria-label="Help: list the chip commands" title="List the chip commands and their arguments in the log">Help</button>
-        <!-- The NVRAM tab's key, kept here rather than on the tab (ui/nvram.js finds it by id). -->
-        <button id="nv-key" type="button" class="ds-button ds-button--ghost ds-button--sm" aria-expanded="false" aria-controls="nv-key-form" title="Use your own key for the NVRAM tab's writes">Key</button>
       </div>
-      <form id="nv-key-form" class="nv-key-form terminal__key" autocomplete="off" hidden>
-        <label class="angle-scale"><span>Key</span>
-          <input id="nv-key-1" class="ds-field__input nv-key-inp" type="password" inputmode="text" spellcheck="false" autocomplete="off" aria-label="Key, first word (hex), written to 0x43" placeholder="0x43: hex" />
-          <input id="nv-key-2" class="ds-field__input nv-key-inp" type="password" inputmode="text" spellcheck="false" autocomplete="off" aria-label="Key, second word (hex), written to 0x44" placeholder="0x44: hex" />
-        </label>
-        <button type="submit" class="ds-button ds-button--secondary ds-button--sm">Use</button>
-        <button id="nv-key-forget" type="button" class="ds-button ds-button--ghost ds-button--sm">Forget</button>
-        <span id="nv-key-state" class="field-note" role="status"></span>
-      </form>
       <div id="term-builder" class="terminal__builder" role="group" aria-labelledby="tb-name" hidden>
         <b id="tb-name" class="terminal__builder-name">WR</b>
         <span id="tb-fields" class="terminal__builder-fields"></span>
@@ -810,14 +811,6 @@
         </div>
 
         <div id="conn-setup">
-          <div class="ds-field modal-field">
-            <label class="ds-field__label" for="sel-driver-type">Target Device Driver</label>
-            <select id="sel-driver-type" class="ds-field__input">
-              <option value="scpi" selected>SCPI Bridge (Melexis IO)</option>
-              <option value="arduino">Direct Arduino Telemetry (Pipe or CSV Stream)</option>
-            </select>
-          </div>
-
           <div class="ds-field modal-field">
             <label class="ds-field__label" for="sel-baud-rate">Serial Baud Rate</label>
             <select id="sel-baud-rate" class="ds-field__input">
