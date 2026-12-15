@@ -4,7 +4,7 @@
  * a cache-first worker keeps serving stale HTML/JS long after a change. The
  * cache is only a fallback for when the network is unavailable.
  */
-const CACHE = "melexis-io-tools-v61";
+const CACHE = "melexis-io-tools-v62";
 
 const SHELL = [
   "./",
