@@ -59,6 +59,10 @@ Flashes ST DfuSe `.dfu` images over WebUSB, talking to STM DFU bootloaders direc
 targets and elements, reads DFU functional descriptors, recovers STM memory maps from USB string
 descriptors, and supports a manual memory-map override for bootloaders that expose none.
 
+It also takes Intel `.hex` files, the kind Arduino's *Export Compiled Binary* and the CubeIDE and
+CMake builds write: each run of contiguous bytes becomes one element at the address its records
+give, on alternate setting 0. A `.bin` is not taken, as it does not say where it goes.
+
 Connect tries to put the board into DFU mode by itself: the Terminal page cannot hand over its
 open port, but ports already granted to this origin are visible here, so one is opened briefly to
 send `:SYSTem:DFU 42` before the device picker appears. It is best effort — a busy port or a

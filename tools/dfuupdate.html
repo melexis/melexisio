@@ -393,7 +393,7 @@
     </a>
     <h1>STM32 DFU Tool</h1>
     <p class="lede">
-      Single-file WebUSB updater for STM DFU devices and ST DfuSe <code>.dfu</code> firmware images.
+      Single-file WebUSB updater for STM DFU devices, taking ST DfuSe <code>.dfu</code> and Intel <code>.hex</code> firmware images.
       Use a Chromium-based browser over <code>https://</code> or <code>http://localhost</code>, then put the target board into DFU mode before connecting.
     </p>
 
@@ -409,11 +409,11 @@
           <div class="hint">Ships with the site, from <code>bin/stm32/</code>.</div>
         </div>
         <div class="field">
-          <label>Or a DfuSe image of your own</label>
+          <label>Or a <code>.dfu</code> or <code>.hex</code> image of your own</label>
           <div class="actions">
             <button id="browseButton" type="button" class="ghost">Choose file…</button>
           </div>
-          <input id="firmwareFile" type="file" accept=".dfu,application/octet-stream" hidden>
+          <input id="firmwareFile" type="file" accept=".dfu,.hex,.ihex,application/octet-stream" hidden>
         </div>
         <div class="field">
           <label for="transferSize">Transfer size</label>
@@ -446,6 +446,7 @@
         <ul>
           <li>The selected USB interface must expose DFU class <code>0xfe/0x01</code>. STM DfuSe mode commonly uses protocol <code>0x02</code>.</li>
           <li>The app parses the DfuSe target table and writes each element to its declared flash address.</li>
+          <li>An Intel <code>.hex</code>, such as Arduino's <em>Export Compiled Binary</em> makes, is written to the addresses in its records, to the first alternate setting. A <code>.bin</code> carries no address and is not taken.</li>
           <li>If the device disconnects after manifestation, that is normal for many STM bootloaders.</li>
           <li>Windows needs a driver for the bootloader, once per computer.</li>
         </ul>
@@ -652,6 +653,130 @@
         bcdDfu: view.getUint16(offset + 6, true),
         crc: view.getUint32(offset + 12, true),
       };
+    }
+
+    /* Intel HEX, as Arduino, CubeIDE and CMake builds write it beside the
+       .bin. It carries its addresses, which a .bin does not, so nothing has
+       to be assumed about where it goes. The result has the shape
+       parseDfuSeFile() returns: one target on alternate setting 0 (internal
+       flash on STM32 bootloaders), one element per run of contiguous bytes,
+       in address order, so flashFirmware() starts the application from the
+       lowest address. */
+    const HEX_GAP_FILL = 256;
+
+    function parseIntelHexFile(buffer, fileName) {
+      const text = new TextDecoder("ascii").decode(buffer);
+      const chunks = [];
+      let base = 0;
+      let ended = false;
+
+      text.split(/\r?\n/).forEach((rawLine, index) => {
+        const line = rawLine.trim();
+        if (!line || ended) {
+          return;
+        }
+        const where = `line ${index + 1}`;
+        if (!/^:([0-9a-fA-F]{2})+$/.test(line) || line.length < 11) {
+          throw new Error(`Not an Intel HEX record at ${where}.`);
+        }
+        const bytes = new Uint8Array((line.length - 1) / 2);
+        for (let i = 0; i < bytes.length; i += 1) {
+          bytes[i] = Number.parseInt(line.substr(1 + 2 * i, 2), 16);
+        }
+        const count = bytes[0];
+        if (bytes.length !== count + 5) {
+          throw new Error(`Record length does not match its byte count at ${where}.`);
+        }
+        if (bytes.reduce((sum, value) => (sum + value) & 0xff, 0) !== 0) {
+          throw new Error(`Checksum mismatch at ${where}.`);
+        }
+        const offset = (bytes[1] << 8) | bytes[2];
+        const type = bytes[3];
+        const data = bytes.subarray(4, 4 + count);
+        switch (type) {
+          case 0x00: // data
+            chunks.push({ address: (base + offset) >>> 0, data });
+            break;
+          case 0x01: // end of file
+            ended = true;
+            break;
+          case 0x02: // extended segment address
+            base = (((data[0] << 8) | data[1]) << 4) >>> 0;
+            break;
+          case 0x04: // extended linear address
+            base = (((data[0] << 8) | data[1]) << 16) >>> 0;
+            break;
+          case 0x03: // start segment address
+          case 0x05: // start linear address: the reset vector says it again
+            break;
+          default:
+            throw new Error(`Unknown record type 0x${type.toString(16)} at ${where}.`);
+        }
+      });
+
+      if (!ended) {
+        throw new Error("The .hex file has no end-of-file record; it may be cut short.");
+      }
+      if (!chunks.length) {
+        throw new Error("The .hex file has no data records.");
+      }
+
+      chunks.sort((a, b) => a.address - b.address);
+      const runs = [];
+      for (const chunk of chunks) {
+        const last = runs[runs.length - 1];
+        const lastEnd = last ? last.address + last.size : -1;
+        if (last && chunk.address < lastEnd) {
+          throw new Error(`Overlapping data at 0x${chunk.address.toString(16)}.`);
+        }
+        // A short gap is filled with 0xFF, what erased flash reads, rather
+        // than starting a new element: linkers leave a few bytes between
+        // sections (Arduino's .hex has 12 after the vector table), and an
+        // element starting at such an address is not aligned to the 16 or
+        // 32 bytes some STM32 series program at once.
+        const gap = last ? chunk.address - lastEnd : Infinity;
+        if (gap <= HEX_GAP_FILL) {
+          if (gap > 0) {
+            last.parts.push(new Uint8Array(gap).fill(0xff));
+          }
+          last.parts.push(chunk.data);
+          last.size += gap + chunk.data.length;
+        } else {
+          runs.push({ address: chunk.address, size: chunk.data.length, parts: [chunk.data] });
+        }
+      }
+
+      const elementsForTarget = runs.map((run) => {
+        const data = new Uint8Array(run.size);
+        let at = 0;
+        for (const part of run.parts) {
+          data.set(part, at);
+          at += part.length;
+        }
+        return { address: run.address, size: run.size, data };
+      });
+      const size = elementsForTarget.reduce((sum, element) => sum + element.size, 0);
+
+      return {
+        fileName,
+        version: null,
+        totalBytes: size,
+        targets: [{ name: "Intel HEX", altSetting: 0, size, elements: elementsForTarget }],
+        suffix: null,
+      };
+    }
+
+    /* By content rather than by name: a DfuSe image starts with "DfuSe", an
+       Intel HEX file with ':' after any blank lines. */
+    function parseFirmwareFile(buffer, fileName) {
+      const head = new TextDecoder("ascii").decode(buffer.slice(0, 16));
+      if (head.startsWith("DfuSe")) {
+        return parseDfuSeFile(buffer, fileName);
+      }
+      if (head.trimStart().startsWith(":")) {
+        return parseIntelHexFile(buffer, fileName);
+      }
+      throw new Error("Expected an ST DfuSe .dfu file or an Intel .hex file.");
     }
 
     function parseDfuSeFile(buffer, fileName) {
@@ -1481,7 +1606,7 @@
     }
 
     function useFirmware(buffer, name) {
-      appState.firmware = buffer ? parseDfuSeFile(buffer, name) : null;
+      appState.firmware = buffer ? parseFirmwareFile(buffer, name) : null;
       updateFirmwareSummary();
       if (buffer) log(`Loaded firmware ${name}.`);
       setBusy(false);
