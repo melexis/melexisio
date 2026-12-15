@@ -260,12 +260,13 @@ export function calculateDifferentialGimbalInput(alphaDeg, betaDeg, zeroAlphaDeg
   }
   const span = Number.isFinite(fullScaleDeg) && fullScaleDeg > 0 ? fullScaleDeg : 90;
   const delta = (angle, zero) => ((angle - zero + 540) % 360) - 180;
-  const clamp = value => Math.max(-1, Math.min(1, value));
-  return {
-    valid: true,
-    x: clamp(-delta(alphaDeg, zeroAlphaDeg) / span),
-    y: clamp(-delta(betaDeg, zeroBetaDeg) / span)
-  };
+  const x = -delta(alphaDeg, zeroAlphaDeg) / span;
+  const y = -delta(betaDeg, zeroBetaDeg) / span;
+  // Clamp the deflection's length, not each axis: clipping one axis alone
+  // turned the command toward 45° near full tilt, so two sensors reading the
+  // same direction could point their needles apart.
+  const s = 1 / Math.max(1, Math.hypot(x, y));
+  return { valid: true, x: x * s, y: y * s };
 }
 
 /** Shape used when a reading is invalid: NaN-free failure, never throws. */

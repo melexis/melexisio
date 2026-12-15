@@ -112,17 +112,9 @@ suite. `triaxis/mlx90396-voxdale/` is the demo build of the same application, co
 way; the two share `mlx_api.js`, `webdesign.css` and `arduino_api.js` byte for byte and differ
 in the interface, the controller and the demo script.
 
-`triaxis/mlx90396-2.html` reads the four magnetic pixels, the differential channels, the supply
-and the temperature from an MLX90396 over **SPI** — the MS_A0_A1 pin below an eighth of the
-supply straps the part as an SPI slave. Each command is one CS-low full-duplex transfer with a
-CRC-8, and at most six magnetic channels come back per measurement.
-
-It is built from the preliminary datasheet V0.5 and from a colleague's working implementation,
-which disagree in three places: temperature leads the channel words rather than trailing them,
-measurement words are 12-bit rather than 16, and the temperature bit of the read command is
-0x41 rather than the 0x48 the datasheet's table implies. The page follows the working code and
-offers the datasheet's variant as a switch. Readings stay in raw LSB, since microtesla needs
-the configured range.
+`triaxis/dvk90396/` is the DVK90396 development-kit GUI, written here to datasheet Revision
+001. It talks to the part over SPI or I²C through the Melexis IO and covers measurement, the
+NVRAM and the magnet views; its help is `dvk_help_readme.md`.
 
 ## Running locally
 
@@ -169,7 +161,7 @@ triaxis/              magnetic position sensors
   index.html            sensor index
   mlx90396/             MLX90396 Web UI, copied unchanged from a colleague's repo
   mlx90396-voxdale/     the SFI demo build of the same Web UI, also unchanged
-  mlx90396-2.html       MLX90396 readout built here
+  dvk90396/             DVK90396 development-kit GUI built here
 fir/                  far infrared sensors
   index.html            sensor index
   detect.html           I2C bus scan and chip identification

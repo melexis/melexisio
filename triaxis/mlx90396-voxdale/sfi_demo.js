@@ -1296,15 +1296,7 @@ export function initSfiDemo() {
       joyAssemblyRef.position.add(new THREE.Vector3(0, -joyZ * 0.3, 0).applyQuaternion(q));
     }
 
-    // Simulated absolute field (mT). Tilting the stick rotates the field, so the
-    // in-plane pair grows with tilt while Z trades against it: Bz then animates
-    // for the whole loop instead of sitting at exactly 22.0 until the press
-    // phase (the old model gave Bz only a joyZ term, so it looked frozen for the
-    // first half of the 24 s pattern). joyZ still adds the push.
     const tiltMagnitude = Math.min(1, Math.hypot(joyX, joyY));
-    let trueBx = joyX * 18.0;
-    let trueBy = joyY * 18.0;
-    let trueBz = -SIM_TILT_Z_DROP_MT * tiltMagnitude + joyZ * 12.0;
 
     // Simulated stray field from the coil. Only the simulation gets it: on live
     // hardware the real coil acts on the real sensor, and adding a made-up
@@ -1316,10 +1308,6 @@ export function initSfiDemo() {
     let noiseX = simStray ? 6.2 + (Math.random() - 0.5) * 0.6 : 0;
     let noiseY = simStray ? -5.8 + (Math.random() - 0.5) * 0.6 : 0;
     let noiseZ = simStray ? 4.5 + (Math.random() - 0.5) * 0.4 : 0;
-
-    let stdBx = trueBx + noiseX;
-    let stdBy = trueBy + noiseY;
-    let stdBz = 22.0 + trueBz + noiseZ;
 
     // Simulated 2px gradients (mT/mm). At rest the in-plane pair dominates:
     // X02 = Y13 = base and Z02 = Z13 = 0, i.e. alpha = beta = 90 and the radar
@@ -1335,6 +1323,33 @@ export function initSfiDemo() {
     let mlxDBy = simDiffR * Math.cos(simThetaY);
     let mlxDBz = simDiffR * Math.sin(simThetaX);
     let mlxDBzY = simDiffR * Math.sin(simThetaY);
+
+    // Simulated absolute field (mT): the same magnet seen by a standard 3D
+    // sensor. Its strength keeps the earlier model (the in-plane pair grows
+    // with tilt while Z trades against it, joyZ adds the push), but its
+    // direction is taken from the 2px angles above, so with the coil off both
+    // radars read the same tilt, as two calibrated sensors would. Two models
+    // drawn independently left the needles a few degrees apart on the
+    // diagonals, which only the coil should do. The 1px angles are the field's
+    // direction angles (cos alpha = Bx/|B|, cos beta = By/|B|), so the field
+    // follows from them; this holds at the default calibration.
+    const simMagMt = Math.hypot(joyX * 18.0, joyY * 18.0,
+      22.0 - SIM_TILT_Z_DROP_MT * tiltMagnitude + joyZ * 12.0);
+    const simSfi = computeSfi2Px(mlxDBx, mlxDBz, mlxDBy, mlxDBzY, activeCalibrationParams);
+    let cosA = simSfi.valid ? Math.cos(simSfi.alphaRad) : 0;
+    let cosB = simSfi.valid ? Math.cos(simSfi.betaRad) : 0;
+    // Direction cosines cannot sum past 1; the two-signal 'normal' formula can
+    // ask for that at full diagonal tilt. Shrink both alike to keep the needle's
+    // direction.
+    const cosSq = cosA * cosA + cosB * cosB;
+    if (cosSq > 1) {
+      cosA /= Math.sqrt(cosSq);
+      cosB /= Math.sqrt(cosSq);
+    }
+    const cosZ = Math.sqrt(Math.max(0, 1 - cosA * cosA - cosB * cosB));
+    let stdBx = simMagMt * cosA + noiseX;
+    let stdBy = simMagMt * cosB + noiseY;
+    let stdBz = simMagMt * cosZ + noiseZ;
 
     if (liveData) {
       stdBx = liveHardwarePacket.absRaw.x / SINGLE_PIXEL_LSB_PER_MT;
@@ -1506,8 +1521,7 @@ export function initSfiDemo() {
           stdTraceHistory.push({
             x: displayStdBx,
             y: displayStdBy,
-            axial: legacyAxial,
-            rawZ: displayStdBz 
+            axial: legacyAxial
           });
         }
         
@@ -1519,11 +1533,7 @@ export function initSfiDemo() {
           mlxTraceHistory.push({
             x: displayMlxDBz,
             y: displayMlxDBzY,
-            axial: joyZ,
-            rawX: displayMlxDBx,
-            rawY: displayMlxDBy,
-            rawZx: displayMlxDBz,
-            rawZy: displayMlxDBzY
+            axial: joyZ
           });
         }
 
@@ -1532,6 +1542,18 @@ export function initSfiDemo() {
 
         if (stdPlot) update3DPlot(stdPlot, stdTraceHistory, true);
         if (mlxPlot) update3DPlot(mlxPlot, mlxTraceHistory, false);
+
+        // The readout boxes show the current values, not the last trace point:
+        // a point is only added when the head moves, so Bz changing on its own
+        // (a straight push, lifting the magnet, the coil's Z field) left the
+        // Bz box frozen at whatever it was when Bx or By last moved.
+        setBoxVal('plot-std-bx', displayStdBx);
+        setBoxVal('plot-std-by', displayStdBy);
+        setBoxVal('plot-std-bz', displayStdBz);
+        setBoxVal('plot-mlx-dbx', displayMlxDBx);
+        setBoxVal('plot-mlx-dby', displayMlxDBy);
+        setBoxVal('plot-mlx-dbzdx', displayMlxDBz);
+        setBoxVal('plot-mlx-dbzdy', displayMlxDBzY);
 
         // The same tilt dial on both sides (60° to the rim), each fed its own
         // tilt, so any difference between them comes from the sensor data.
@@ -2035,17 +2057,6 @@ function update3DPlot(plot, history, isLegacy) {
     // leans out over the grid exactly like the tilted stick in the other tab.
     plot.headMesh.position.set(head.x, head.y, head.z);
     plot.headMesh.quaternion.setFromUnitVectors(PLOT_UP, head.axis);
-
-    if (isLegacy) {
-      setBoxVal('plot-std-bx', last.x);
-      setBoxVal('plot-std-by', last.y);
-      setBoxVal('plot-std-bz', last.rawZ ?? last.z ?? 0);
-    } else {
-      setBoxVal('plot-mlx-dbx', last.rawX ?? 0);
-      setBoxVal('plot-mlx-dby', last.rawY ?? 0);
-      setBoxVal('plot-mlx-dbzdx', last.rawZx ?? last.x);
-      setBoxVal('plot-mlx-dbzdy', last.rawZy ?? last.y);
-    }
   }
 
   renderPlot(plot);

@@ -13,7 +13,11 @@ This demo shows that the MLX90396 ignores outside magnetic fields. A coil adds a
 7. When you are done, click **Stop**, then **Disconnect** before you unplug the board.
 
 **No board with you?** You do not need to click anything: until a live stream runs, the page plays a built-in simulation (the **Auto-Pattern**), so you can still show every screen.
+
 ## The buttons
+
+![The title bar, the row of buttons and the tab bar](resources/help/toolbar.png)
+
 
 - **Connect USB** - opens the connection window. Once connected, the same button disconnects.
 - **Help** - opens this help beside the demo. The demo keeps working while it is open, so you can read a step and do it. Click **Help** again or **✕** to close it. **Open in new window** moves the help into its own window, for example on a second screen.
@@ -34,6 +38,8 @@ This demo shows that the MLX90396 ignores outside magnetic fields. A coil adds a
 
 The defaults in the connection window are right for the standard demo kit.
 
+![The connection window with its default settings](resources/help/connect.png)
+
 - **Target Device Driver** - **SCPI Bridge** for the Melexis IO board, which is the normal choice. **Direct Arduino Telemetry** is only for the Arduino version of the kit; with it, the gain and the coil do not work.
 - **Serial Baud Rate** - leave it at **115200** unless someone tells you otherwise.
 - **SPI Bus Type** - **Cable Connection** if the sensor is connected to the board with a cable, **Header Connection** if it is plugged straight onto the board's pin header.
@@ -48,6 +54,8 @@ Choose a screen with the tabs above the demo area.
 
 The screen is split in two, so the two sensors can be compared side by side. On a narrow window the Legacy side is on top instead of on the left.
 
+![The Stray Field Comparison screen: the stray-sensitive side on the left, the MLX90396 on the right](resources/help/comparison.jpg)
+
 - **Left - STRAY-SENSITIVE** - an ordinary 3D Hall sensor. It is disturbed when the coil is on.
 - **Right - STRAY FIELD IMMUNE** - the MLX90396 differential reading. It keeps reading correctly while the coil is on.
 
@@ -59,7 +67,15 @@ Each side has:
 
 **How to show the effect:** stream live, hold the knob still, click **Stray Field Coil**, and point out that the left side moves while the right side stays put.
 
+![](resources/help/coil-off-radars.png "Coil off: with the knob held still, both radars read the same angles.")
+
+![](resources/help/coil-on-radars.png "Coil on, knob not moved: the left side jumps (|B| from 21.6 to 31.0 mT, alpha from 62.3° to 58.3°) while the MLX90396 on the right does not change.")
+
+*These two pictures come from the simulation. On the real board the shift on the left depends on where the coil sits.*
+
 ### 3D Joystick Model
+
+![The 3D Joystick Model screen](resources/help/joystick-model.jpg)
 
 - A 3D model of the demo joystick that tilts the way the real knob does.
 - **Zero Position** - makes the knob's current position the new centre, for the 3D model and both radars. Use it while streaming, with your hand off the knob.
@@ -70,6 +86,8 @@ Each side has:
 ### Sensor Diagnostics
 
 Use this screen to check that the sensor is healthy. The numbers are for engineers. You only need the coloured messages:
+
+![The top of the Sensor Diagnostics screen, before any measurement (simulation)](resources/help/diagnostics.png)
 
 - **Frame Health** - **Status clean** means all is well. Otherwise the message names the cause:
     - **ADC overflow** - the magnet signal is too strong for the sensor: choose the **1x** gain.
@@ -82,6 +100,8 @@ In the simulation this screen stays empty.
 ## Calibration Tuning panel
 
 Open it with the **Calibration Tuning** button.
+
+![The Calibration Tuning panel with its default values](resources/help/calibration.png)
 
 - **Gain** - how strongly the sensor amplifies the magnet signal. There are two separate gain settings:
     - **1px** - used by the left (Legacy) side. Default **3x**.

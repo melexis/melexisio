@@ -129,8 +129,11 @@ chk('differential angle changes steer both gimbal axes with bounded scale',
 chk('gimbal input follows the shortest path across the angle seam',
   near(calculateDifferentialGimbalInput(-179, 90, 179, 90).x, -2 / 90));
 chk('gimbal inputs clamp to the physical command range',
-  calculateDifferentialGimbalInput(0, 0, 90, 90).x === 1
-  && calculateDifferentialGimbalInput(0, 0, 90, 90).y === 1);
+  near(calculateDifferentialGimbalInput(0, 90, 90, 90).x, 1)
+  && near(calculateDifferentialGimbalInput(90, 0, 90, 90).y, 1));
+const diagGimbal = calculateDifferentialGimbalInput(0, 45, 90, 90);
+chk('gimbal clamp keeps the direction (round, not per axis)',
+  near(Math.hypot(diagGimbal.x, diagGimbal.y), 1) && near(diagGimbal.y / diagGimbal.x, 0.5));
 chk('gimbal input rejects invalid angles',
   calculateDifferentialGimbalInput(NaN, 90).valid === false);
 
